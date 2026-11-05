@@ -125,7 +125,7 @@ public class MainWindowTests
         vm.Diagnostics.TraceEnabled = true;
         Assert.Contains("Trace True", client.Calls);
 
-        vm.SelectedTab = 2;
+        vm.SelectedTab = 3;
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Capture(window, "diagnostics.png");
@@ -149,4 +149,45 @@ internal static class VisualExtensions
 {
     public static IEnumerable<T> GetVisualDescendantsOfType<T>(this Avalonia.Visual root) =>
         Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<T>();
+}
+
+public class DevicesTabTests
+{
+    [AvaloniaFact]
+    public async Task Devices_tab_lists_devices_controls_them_and_follows_changes()
+    {
+        var client = new FakeServiceClient();
+        var vm = new MainWindowViewModel(client, new UiSettings());
+        var window = new MainWindow { DataContext = vm };
+        window.Show();
+        await vm.ConnectAsync();
+        await vm.Devices.Refresh();
+        client.PushStatus(FakeServiceClient.SampleStatus());
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(2, vm.Devices.Devices.Count);
+        var power = vm.Devices.Devices[0].Parameters[0];
+        Assert.True(power.IsOn);
+        Assert.Contains("SubscribeParameters True", client.Calls);
+
+        power.IsOn = false;
+        Assert.Contains("Set iot:stage-lights/power 0", client.Calls);
+        vm.Devices.Devices[0].Parameters[1].Level = 0.25;
+        Assert.Contains("Set iot:stage-lights/brightness 0.25", client.Calls);
+
+        int calls = client.Calls.Count;
+        client.PushParameters(new XTouch.Contracts.ParameterDto("iot:stage-lights/power", 1, null));
+        Assert.True(power.IsOn);
+        Assert.Equal(calls, client.Calls.Count); // values from the service are not echoed back
+        Assert.Single(vm.Settings.ControlInterfaces);
+
+        vm.SelectedTab = 2;
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var dir = Environment.GetEnvironmentVariable("XTOUCH_SCREENSHOT_DIR") ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
+        Directory.CreateDirectory(dir);
+#pragma warning disable CS0618
+        window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "devices.png"));
+#pragma warning restore CS0618
+    }
 }

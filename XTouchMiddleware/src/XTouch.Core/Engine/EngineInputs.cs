@@ -20,6 +20,17 @@ public sealed record ActivateProfile(CompiledProfile Profile) : EngineCommand;
 public sealed record RunSelfTest : EngineCommand;
 public sealed record SelfTestStep(int Step) : EngineCommand;
 
+public enum StripButton { Rec, Solo, Mute, Select }
+
+/// <summary>Sets a strip button's state. <paramref name="On"/> null = toggle. Strip is 0-based.</summary>
+public sealed record SetStripButton(int Strip, StripButton Kind, bool? On) : EngineCommand;
+
+/// <summary>Sets the current encoder layer's parameter of a strip to an absolute normalized value. Strip is 0-based.</summary>
+public sealed record SetEncoderValue(int Strip, double Value) : EngineCommand;
+
+/// <summary>Sets any target parameter directly, in the target's own value. Address may be qualified ("iot:lamp/power").</summary>
+public sealed record SetTargetValue(ParameterAddress Address, ParameterValue Value) : EngineCommand;
+
 /// <summary>The engine's input queue.</summary>
 public sealed class EngineChannel
 {

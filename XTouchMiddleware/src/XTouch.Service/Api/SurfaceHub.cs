@@ -30,6 +30,17 @@ public sealed class SurfaceHub(EngineChannel engine, HubStateBroadcaster state, 
         return on ? logs.Recent() : [];
     }
 
+    /// <summary>Receive target parameter changes (mixer and IoT) as "Parameters" events.</summary>
+    public async Task SubscribeParameters(bool on)
+    {
+        if (on) await Groups.AddToGroupAsync(Context.ConnectionId, HubStateBroadcaster.ParametersGroup);
+        else await Groups.RemoveFromGroupAsync(Context.ConnectionId, HubStateBroadcaster.ParametersGroup);
+    }
+
+    /// <summary>Sets a target parameter directly, e.g. "iot:stage-lights/power" = 1.</summary>
+    public void SetParameter(string address, double? number, string? text) =>
+        engine.Post(new SetTargetValue(address, text is not null ? XTouch.Abstractions.Targets.ParameterValue.OfText(text) : new(number ?? 0)));
+
     /// <summary>Joins/leaves the trace group and switches MIDI tracing on or off globally.</summary>
     public async Task SetTrace(bool on)
     {

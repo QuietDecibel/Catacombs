@@ -85,7 +85,7 @@ public static partial class ProfileCompiler
             Binding? B(BindingDefinition? b, ButtonMode defaultMode = ButtonMode.Toggle)
             {
                 if (b is null) return null;
-                var address = Expand(b.Address, def, i);
+                var address = Qualify(doc, b, Expand(b.Address, def, i));
                 Index(byAddress, address, i);
                 return new Binding(address, ValueConverters.Get(b.Converter), b.Mode ?? defaultMode, b.Value ?? 1);
             }
@@ -113,7 +113,7 @@ public static partial class ProfileCompiler
         foreach (var (name, b) in doc.Buttons)
         {
             ButtonNames.TryGetNote(name, out int note);
-            buttons[note] = new Binding(b.Address, ValueConverters.Get(b.Converter ?? "toggle"), b.Mode ?? ButtonMode.Toggle, b.Value ?? 1);
+            buttons[note] = new Binding(Qualify(doc, b, b.Address), ValueConverters.Get(b.Converter ?? "toggle"), b.Mode ?? ButtonMode.Toggle, b.Value ?? 1);
         }
 
         return new CompiledProfile
@@ -124,7 +124,7 @@ public static partial class ProfileCompiler
             Channels = channels,
             Layers = layers,
             DefaultLayer = doc.DefaultLayer ?? layers.FirstOrDefault()?.Id ?? "",
-            Master = doc.Master is null ? null : new Binding(doc.Master.Address, ValueConverters.Get(doc.Master.Converter)),
+            Master = doc.Master is null ? null : new Binding(Qualify(doc, doc.Master, doc.Master.Address), ValueConverters.Get(doc.Master.Converter)),
             MasterLabel = doc.MasterLabel,
             Buttons = buttons,
             ChannelsByAddress = byAddress.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray(), StringComparer.Ordinal),
@@ -144,6 +144,12 @@ public static partial class ProfileCompiler
                 return fmt is not null && int.TryParse(v, out int iv) ? iv.ToString(fmt) : v;
             throw new ProfileValidationException([$"channel '{channel.Key}': unknown placeholder '{{{name}}}' in '{template}'"]);
         });
+
+    /// <summary>Prefixes the address with the binding's target when it differs from the profile's target.</summary>
+    private static string Qualify(ProfileDocument doc, BindingDefinition b, string address) =>
+        string.IsNullOrWhiteSpace(b.Target) || string.Equals(b.Target, doc.Target, StringComparison.OrdinalIgnoreCase)
+            ? address
+            : $"{b.Target}:{address}";
 
     private static void Index(Dictionary<string, List<int>> map, string address, int channel)
     {

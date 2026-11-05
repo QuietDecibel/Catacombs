@@ -39,6 +39,9 @@
       <TabItem Header="Profiles">
         <v:ProfilesView DataContext="{Binding Profiles}" />
       </TabItem>
+      <TabItem Header="Devices">
+        <v:DevicesView DataContext="{Binding Devices}" />
+      </TabItem>
       <TabItem Header="Diagnostics">
         <v:DiagnosticsView DataContext="{Binding Diagnostics}" />
       </TabItem>

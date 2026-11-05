@@ -13,6 +13,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ProfilesViewModel Profiles { get; }
     public DiagnosticsViewModel Diagnostics { get; }
     public SettingsViewModel Settings { get; }
+    public DevicesViewModel Devices { get; }
 
     [ObservableProperty] private bool _isServiceConnected;
     [ObservableProperty] private bool _isSurfaceConnected;
@@ -31,12 +32,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Profiles = new ProfilesViewModel(client);
         Diagnostics = new DiagnosticsViewModel(client);
         Settings = new SettingsViewModel(client, settings, ConnectAsync);
+        Devices = new DevicesViewModel(client);
 
         client.SurfaceChanged += s => UiThread.Post(() => Surface.Apply(s));
         client.StatusChanged += s => UiThread.Post(() => ApplyStatus(s));
         client.LogsReceived += l => UiThread.Post(() => Diagnostics.AddLogs(l));
         client.TraceReceived += t => UiThread.Post(() => Diagnostics.AddTrace(t));
         client.ConnectionChanged += c => UiThread.Post(() => OnConnectionChanged(c));
+        client.ParametersReceived += p => UiThread.Post(() => Devices.ApplyParameters(p));
     }
 
     public Task ConnectAsync() => _client.ConnectAsync(_settings);
@@ -49,6 +52,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _ = Diagnostics.OnConnectedAsync();
         _ = Profiles.Refresh();
         _ = Settings.RefreshPorts();
+        _ = Devices.Refresh();
     }
 
     private void ApplyStatus(StatusDto s)
@@ -61,6 +65,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         TargetText = s.Targets.Count == 0 ? "Target: none" : string.Join("  ", s.Targets.Select(t => $"{t.DisplayName}: {(t.Connected ? "online" : "offline")}"));
         ProfileText = $"Profile: {s.ProfileName}";
         Surface.Apply(s);
+        Settings.ApplyStatus(s);
         if (Profiles.Profiles.Count > 0 && Profiles.Profiles.FirstOrDefault(p => p.IsActive)?.Id != s.ProfileId) _ = Profiles.Refresh();
     }
 }

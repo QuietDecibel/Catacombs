@@ -24,10 +24,18 @@ public sealed record StatusDto(
     string Layer,
     IReadOnlyList<LayerDto> Layers,
     bool ShowEncoderValues,
-    bool TraceEnabled)
+    bool TraceEnabled,
+    IReadOnlyList<string> ControlInterfaces)
 {
-    public static StatusDto Empty { get; } = new(ApiInfo.Version, false, null, "", [], "", "", 0, 0, "", [], false, false);
+    public static StatusDto Empty { get; } = new(ApiInfo.Version, false, null, "", [], "", "", 0, 0, "", [], false, false, []);
 }
+
+public sealed record IotParameterDto(string Key, string Name, string Kind, double? Value, string? Text);
+
+/// <summary>Address = "iot:&lt;id&gt;/&lt;parameter key&gt;".</summary>
+public sealed record IotDeviceDto(string Id, string Name, string Driver, string? Preset, bool Online, string? LastError, IReadOnlyList<IotParameterDto> Parameters);
+
+public sealed record ParameterDto(string Address, double? Number, string? Text);
 
 public sealed record StripDto(
     int Index,
@@ -75,6 +83,7 @@ public static class HubEvents
     public const string Surface = "Surface";
     public const string Logs = "Logs";
     public const string Trace = "Trace";
+    public const string Parameters = "Parameters";
 }
 
 /// <summary>Well-known MCU notes the UI needs (mirrors XTouch.Abstractions.Mcu.McuConstants).</summary>

@@ -13,6 +13,14 @@ public sealed partial class SettingsViewModel(IServiceClient client, UiSettings 
 
     public ObservableCollection<string> MidiInputs { get; } = [];
     public ObservableCollection<string> MidiOutputs { get; } = [];
+    public ObservableCollection<string> ControlInterfaces { get; } = [];
+
+    public void ApplyStatus(XTouch.Contracts.StatusDto s)
+    {
+        if (ControlInterfaces.SequenceEqual(s.ControlInterfaces)) return;
+        ControlInterfaces.Clear();
+        foreach (var c in s.ControlInterfaces) ControlInterfaces.Add(c);
+    }
 
     public string SettingsFile => UiSettings.FilePath;
 

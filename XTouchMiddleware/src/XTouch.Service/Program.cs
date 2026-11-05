@@ -3,6 +3,7 @@ using Serilog;
 using XTouch.Contracts;
 using XTouch.Service;
 using XTouch.Service.Api;
+using XTouch.Service.Control;
 
 // Relative paths (profiles, logs) resolve next to the executable, also when started as an OS service.
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
@@ -34,6 +35,7 @@ var app = builder.Build();
 app.UseApiToken();
 app.MapHub<SurfaceHub>(ApiInfo.HubPath);
 app.MapApiEndpoints();
+app.MapControlEndpoints();
 app.Run();
 
 static bool IsLoopback(Uri url) =>

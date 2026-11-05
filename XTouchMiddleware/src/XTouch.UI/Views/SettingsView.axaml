@@ -42,6 +42,17 @@
       </StackPanel>
 
       <StackPanel Spacing="6">
+        <TextBlock Text="Control interfaces for IP controllers" Classes="h2" />
+        <ItemsControl ItemsSource="{Binding ControlInterfaces}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" /></DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock TextWrapping="Wrap" Classes="caption"
+                   Text="OSC and the TCP text protocol are switched on under &quot;Control&quot; in the service settings. See docs/xtouch-middleware/13-ip-control.md for the commands." />
+      </StackPanel>
+
+      <StackPanel Spacing="6">
         <TextBlock Text="Service configuration" Classes="h2" />
         <TextBlock TextWrapping="Wrap" Classes="caption"
                    Text="Surface port names, the X32 address and the API URL are service settings. Put them in appsettings.Local.json next to XTouch.Service (or use XTOUCH_ environment variables) and restart the service. Example:" />

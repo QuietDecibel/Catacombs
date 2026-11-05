@@ -12,6 +12,8 @@ public sealed class FakeServiceClient : IServiceClient
     public event Action<IReadOnlyList<LogEntryDto>>? LogsReceived;
     public event Action<IReadOnlyList<MidiTraceDto>>? TraceReceived;
     public event Action<bool>? ConnectionChanged;
+    public event Action<IReadOnlyList<ParameterDto>>? ParametersReceived;
+    public void PushParameters(params ParameterDto[] p) => ParametersReceived?.Invoke(p);
 
     public bool IsConnected { get; private set; }
     public string ServiceUrl => "http://127.0.0.1:5280/";
@@ -45,6 +47,15 @@ public sealed class FakeServiceClient : IServiceClient
     public Task<ValidationResultDto> SaveProfileAsync(string id, string json) { Calls.Add($"Save {id}"); return Task.FromResult(new ValidationResultDto(true, [])); }
     public Task<ValidationResultDto> ActivateProfileAsync(string id) => Task.FromResult(new ValidationResultDto(true, []));
     public Task<ValidationResultDto> DeleteProfileAsync(string id) => Task.FromResult(new ValidationResultDto(true, []));
+    public Task<IReadOnlyList<IotDeviceDto>> GetIotDevicesAsync() => Task.FromResult<IReadOnlyList<IotDeviceDto>>(
+    [
+        new("stage-lights", "Stage lights", "Virtual", null, true, null,
+            [new("power", "Power", "Toggle", 1, null), new("brightness", "Brightness", "Continuous", 0.6, null)]),
+        new("hall", "Hall light", "Mqtt", "tasmota-mqtt", false, "MQTT broker 192.168.1.10:1883 not reachable",
+            [new("power", "Power", "Toggle", 0, null), new("dimmer", "Dimmer", "Continuous", 0.4, null)]),
+    ]);
+    public Task SubscribeParametersAsync(bool on) => Record($"SubscribeParameters {on}");
+    public Task SetParameterAsync(string address, double? number, string? text = null) => Record($"Set {address} {number?.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) ?? text}");
     public Task<MidiPortsDto> GetMidiPortsAsync() => Task.FromResult(new MidiPortsDto(["X-TOUCH"], ["X-TOUCH"]));
 
     public static SurfaceDto SampleSurface()
@@ -64,5 +75,5 @@ public sealed class FakeServiceClient : IServiceClient
         ApiInfo.Version, true, "Virtual X-Touch", "Virtual",
         [new TargetStatusDto("x32", "Behringer X32 @ 127.0.0.1:10023", true)],
         "x32-default", "X32 – Inputs, Aux, Buses", 0, 56, "pan",
-        [new LayerDto("pan", "PAN"), new LayerDto("trim", "TRIM"), new LayerDto("send1", "SEND 1")], false, false);
+        [new LayerDto("pan", "PAN"), new LayerDto("trim", "TRIM"), new LayerDto("send1", "SEND 1")], false, false, ["OSC udp 127.0.0.1:9000"]);
 }

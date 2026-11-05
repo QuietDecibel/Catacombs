@@ -21,6 +21,9 @@ public sealed class SurfaceState
     public LcdColor[] LcdColors { get; } = new LcdColor[McuConstants.Strips];
     public int[] Meters { get; } = new int[McuConstants.Strips];
 
+    /// <summary>Normalized value (0..1) of each strip's encoder in the current layer (for IP controllers; the hardware shows rings).</summary>
+    public double[] EncoderValues { get; } = new double[McuConstants.Strips];
+
     /// <summary>
     /// 7-segment display, 12 characters: [0..1] = assignment display, [2..11] = timecode digits, left to right.
     /// A '.' directly after a character is not supported; use <see cref="DisplayDots"/>.
@@ -33,7 +36,7 @@ public sealed class SurfaceState
     public SurfaceSnapshot Snapshot() => new(
         [.. Faders], [.. FaderTouched], [.. Leds], [.. Rings],
         [.. LcdTop], [.. LcdBottom], [.. LcdColors], [.. Meters],
-        Display.PadRight(McuConstants.SevenSegDigits)[..McuConstants.SevenSegDigits], [.. DisplayDots]);
+        Display.PadRight(McuConstants.SevenSegDigits)[..McuConstants.SevenSegDigits], [.. DisplayDots], [.. EncoderValues]);
 }
 
 /// <summary>Immutable copy of <see cref="SurfaceState"/>, safe to share between threads.</summary>
@@ -47,7 +50,8 @@ public sealed record SurfaceSnapshot(
     ImmutableArray<LcdColor> LcdColors,
     ImmutableArray<int> Meters,
     string Display,
-    ImmutableArray<bool> DisplayDots)
+    ImmutableArray<bool> DisplayDots,
+    ImmutableArray<double> EncoderValues)
 {
     public static SurfaceSnapshot Blank { get; } = new SurfaceState().Snapshot();
 }

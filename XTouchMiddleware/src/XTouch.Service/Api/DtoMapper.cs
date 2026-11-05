@@ -28,11 +28,11 @@ public static class DtoMapper
             s.Display, s.Leds.Select(l => (int)l).ToArray());
     }
 
-    public static StatusDto ToDto(EngineStatus s, ITargetRegistry targets, string transport, bool traceEnabled) => new(
+    public static StatusDto ToDto(EngineStatus s, ITargetRegistry targets, string transport, bool traceEnabled, IReadOnlyList<string> controlInterfaces) => new(
         ApiInfo.Version,
         s.SurfaceConnected, s.SurfacePort, transport,
         targets.All.Select(t => new TargetStatusDto(t.Id, t.DisplayName, s.Targets.TryGetValue(t.Id, out var c) && c)).ToList(),
         s.ProfileId, s.ProfileName, s.BankOffset, s.ChannelCount, s.Layer,
         s.Layers.Select(l => new LayerDto(l.Id, l.Label)).ToList(),
-        s.ShowEncoderValues, traceEnabled);
+        s.ShowEncoderValues, traceEnabled, controlInterfaces);
 }

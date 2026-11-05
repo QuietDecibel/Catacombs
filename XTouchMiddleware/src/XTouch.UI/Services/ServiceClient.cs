@@ -13,6 +13,7 @@ public interface IServiceClient
     event Action<IReadOnlyList<LogEntryDto>>? LogsReceived;
     event Action<IReadOnlyList<MidiTraceDto>>? TraceReceived;
     event Action<bool>? ConnectionChanged;
+    event Action<IReadOnlyList<ParameterDto>>? ParametersReceived;
 
     bool IsConnected { get; }
     string ServiceUrl { get; }
@@ -35,6 +36,10 @@ public interface IServiceClient
     Task<ValidationResultDto> ActivateProfileAsync(string id);
     Task<ValidationResultDto> DeleteProfileAsync(string id);
     Task<MidiPortsDto> GetMidiPortsAsync();
+
+    Task<IReadOnlyList<IotDeviceDto>> GetIotDevicesAsync();
+    Task SubscribeParametersAsync(bool on);
+    Task SetParameterAsync(string address, double? number, string? text = null);
 }
 
 /// <summary>The UI's only network code: SignalR for live state and commands, HTTP for profiles and settings.</summary>
@@ -49,6 +54,7 @@ public sealed class ServiceClient : IServiceClient, IAsyncDisposable
     public event Action<IReadOnlyList<LogEntryDto>>? LogsReceived;
     public event Action<IReadOnlyList<MidiTraceDto>>? TraceReceived;
     public event Action<bool>? ConnectionChanged;
+    public event Action<IReadOnlyList<ParameterDto>>? ParametersReceived;
 
     public bool IsConnected => _hub?.State == HubConnectionState.Connected;
     public string ServiceUrl { get; private set; } = "";
@@ -79,6 +85,7 @@ public sealed class ServiceClient : IServiceClient, IAsyncDisposable
         hub.On<SurfaceDto>(HubEvents.Surface, s => SurfaceChanged?.Invoke(s));
         hub.On<LogEntryDto[]>(HubEvents.Logs, l => LogsReceived?.Invoke(l));
         hub.On<MidiTraceDto[]>(HubEvents.Trace, t => TraceReceived?.Invoke(t));
+        hub.On<ParameterDto[]>(HubEvents.Parameters, p => ParametersReceived?.Invoke(p));
         hub.Reconnecting += _ => { ConnectionChanged?.Invoke(false); return Task.CompletedTask; };
         hub.Reconnected += async _ => { ConnectionChanged?.Invoke(true); await PullStateAsync(hub); };
         hub.Closed += _ => { ConnectionChanged?.Invoke(false); return Task.CompletedTask; };
@@ -180,6 +187,13 @@ public sealed class ServiceClient : IServiceClient, IAsyncDisposable
         if (_hub is not null) await _hub.DisposeAsync();
         _http?.Dispose();
     }
+
+    public async Task<IReadOnlyList<IotDeviceDto>> GetIotDevicesAsync() =>
+        await Http.GetFromJsonAsync<List<IotDeviceDto>>("api/iot/devices") ?? [];
+
+    public Task SubscribeParametersAsync(bool on) => IsConnected ? _hub!.InvokeAsync("SubscribeParameters", on) : Task.CompletedTask;
+
+    public Task SetParameterAsync(string address, double? number, string? text = null) => Send("SetParameter", address, number, text);
 
     private sealed class ForeverRetryPolicy : IRetryPolicy
     {

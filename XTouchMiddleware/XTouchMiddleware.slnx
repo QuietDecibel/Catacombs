@@ -5,6 +5,7 @@
     <Project Path="src/XTouch.Core/XTouch.Core.csproj" />
     <Project Path="src/XTouch.Service/XTouch.Service.csproj" />
     <Project Path="src/XTouch.Surface/XTouch.Surface.csproj" />
+    <Project Path="src/XTouch.Targets.Iot/XTouch.Targets.Iot.csproj" />
     <Project Path="src/XTouch.Targets.X32/XTouch.Targets.X32.csproj" />
     <Project Path="src/XTouch.UI/XTouch.UI.csproj" />
   </Folder>
@@ -12,6 +13,7 @@
     <Project Path="tests/XTouch.Core.Tests/XTouch.Core.Tests.csproj" />
     <Project Path="tests/XTouch.Integration.Tests/XTouch.Integration.Tests.csproj" />
     <Project Path="tests/XTouch.Surface.Tests/XTouch.Surface.Tests.csproj" />
+    <Project Path="tests/XTouch.Targets.Iot.Tests/XTouch.Targets.Iot.Tests.csproj" />
     <Project Path="tests/XTouch.Targets.X32.Tests/XTouch.Targets.X32.Tests.csproj" />
     <Project Path="tests/XTouch.UI.Tests/XTouch.UI.Tests.csproj" />
   </Folder>

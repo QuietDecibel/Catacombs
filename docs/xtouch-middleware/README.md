@@ -45,6 +45,9 @@ code and its README are current.
 | 9 | [Testing & Simulation](09-testing-and-simulation.md) | Unit tests, virtual X-Touch, loopback, hardware test checklist |
 | 10 | [Deployment & Operations](10-deployment.md) | Windows Service / systemd, logging, upgrades, troubleshooting |
 | 11 | [Implementation Roadmap](11-roadmap.md) | Milestones in build order with acceptance criteria |
+| 12 | [Bluetooth](12-bluetooth.md) | Wireless X-Touch and Bluetooth devices: no-code routes and how native support would be added |
+| 13 | [IP Control](13-ip-control.md) | OSC, TCP text protocol and HTTP control API for third-party controllers |
+| 14 | [IoT Devices](14-iot.md) | Smart lights, plugs and Home Assistant devices as targets |
 
 ## Technology choices at a glance
 

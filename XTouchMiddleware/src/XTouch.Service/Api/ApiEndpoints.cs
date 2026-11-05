@@ -98,6 +98,12 @@ public static class ApiEndpoints
             buttonModes = Enum.GetNames<ButtonMode>(),
         });
 
+        api.MapGet("/iot/devices", (XTouch.Targets.Iot.IotAdapter iot) => iot.Devices().Select(d => new IotDeviceDto(
+            d.Id, d.Name, d.Driver, d.Preset, d.Online, d.LastError,
+            d.Parameters.Select(p => new IotParameterDto(p.Key, p.Name, p.Kind.ToString(), p.Value, p.Text)).ToList())));
+
+        api.MapGet("/iot/presets", () => XTouch.Targets.Iot.IotPresets.Names);
+
         api.MapPost("/surface/selftest", (EngineChannel engine) =>
         {
             engine.Post(new RunSelfTest());

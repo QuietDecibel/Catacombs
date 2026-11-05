@@ -231,15 +231,19 @@ public sealed class ControlEngine
 
     private void OnTarget(FromTarget t)
     {
-        if (!string.Equals(t.AdapterId, _profile.Target, StringComparison.OrdinalIgnoreCase)) return;
+        bool primary = string.Equals(t.AdapterId, _profile.Target, StringComparison.OrdinalIgnoreCase);
         switch (t.Event)
         {
             case ParameterChanged p:
-                if (!_mixer.Set(p.Address, p.Value)) return;
-                _changes[p.Address.Value] = p.Value;
-                OnParameterChanged(p.Address);
+            {
+                // Parameters of secondary targets (e.g. IoT devices) are stored as "adapter:address".
+                var key = primary ? p.Address : TargetAddress.Qualify(t.AdapterId, p.Address);
+                if (!_mixer.Set(key, p.Value)) return;
+                _changes[key.Value] = p.Value;
+                OnParameterChanged(key);
                 break;
-            case MeterFrame m:
+            }
+            case MeterFrame m when primary:
                 UpdateMeters(m);
                 break;
         }
@@ -297,7 +301,7 @@ public sealed class ControlEngine
     {
         _targetConnected[t.AdapterId] = t.Connected;
         _status = null;
-        if (t.Connected && string.Equals(t.AdapterId, _profile.Target, StringComparison.OrdinalIgnoreCase)) QueryAll();
+        if (t.Connected) QueryAll(t.AdapterId);
     }
 
     private void OnCommand(EngineCommand c)
@@ -310,7 +314,58 @@ public sealed class ControlEngine
             case ActivateProfile p: LoadProfile(p.Profile); break;
             case RunSelfTest: StartSelfTest(); break;
             case SelfTestStep s: ApplySelfTestStep(s.Step); break;
+            case SetStripButton b: OnSetStripButton(b); break;
+            case SetEncoderValue e: OnSetEncoderValue(e); break;
+            case SetTargetValue v: OnSetTargetValue(v); break;
         }
+    }
+
+    // ----- Absolute commands for IP controllers (OSC, TCP, REST) -----
+
+    private void OnSetStripButton(SetStripButton c)
+    {
+        if (ChannelAt(c.Strip) is not { } ch) return;
+        if (c.Kind == StripButton.Select)
+        {
+            bool selected = _selectedChannel == ch.Index;
+            if (c.On is { } want && want == selected) return;
+            OnButtonPressed(SelectBase + c.Strip);
+            return;
+        }
+        var binding = c.Kind switch
+        {
+            StripButton.Mute => ch.Mute,
+            StripButton.Solo => ch.Solo,
+            _ => ch.Rec,
+        };
+        if (binding is null) return;
+        bool active = Normalized(binding.Address, binding.Converter, 0) >= 0.5;
+        bool next = c.On ?? !active;
+        if (next != active) SendNormalized(binding, next ? 1 : 0);
+        UpdateStrip(c.Strip);
+    }
+
+    private void OnSetEncoderValue(SetEncoderValue c)
+    {
+        if (ChannelAt(c.Strip) is not { } ch || !ch.Encoders.TryGetValue(_layer, out var b)) return;
+        SendNormalized(b.Address, b.Converter, Math.Clamp(c.Value, 0, 1));
+        UpdateStrip(c.Strip);
+    }
+
+    private void OnSetTargetValue(SetTargetValue c)
+    {
+        var (adapter, raw) = Route(c.Address);
+        if (_mixer.Set(c.Address, c.Value)) _changes[c.Address.Value] = c.Value;
+        if (adapter is not null)
+        {
+            try { adapter.Send(new SetParameter(raw, c.Value)); }
+            catch (Exception ex) { _log.LogWarning(ex, "Adapter {Id} failed to send {Address}", adapter.Id, raw); }
+        }
+        else
+        {
+            _log.LogWarning("No target adapter for '{Address}'", c.Address);
+        }
+        OnParameterChanged(c.Address);
     }
 
     private void LoadProfile(CompiledProfile profile)
@@ -323,13 +378,30 @@ public sealed class ControlEngine
         Array.Clear(_surface.Meters);
         _log.LogInformation("Profile '{Id}' active ({Channels} channels, {Layers} layers)", profile.Id, profile.ChannelCount, profile.Layers.Count);
         RepaintAll();
-        QueryAll();
+        QueryAll(adapterId: null);
     }
 
-    private void QueryAll()
+    /// <summary>Asks the targets for the current value of every address the profile uses (optionally for one adapter only).</summary>
+    private void QueryAll(string? adapterId)
     {
-        if (_targets.Get(_profile.Target) is not { } adapter) return;
-        foreach (var address in _profile.AllAddresses()) adapter.Send(new QueryParameter(address));
+        foreach (var address in _profile.AllAddresses())
+        {
+            var (adapter, raw) = Route(address);
+            if (adapter is null) continue;
+            if (adapterId is not null && !string.Equals(adapter.Id, adapterId, StringComparison.OrdinalIgnoreCase)) continue;
+            try { adapter.Send(new QueryParameter(raw)); }
+            catch (Exception ex) { _log.LogDebug(ex, "Query failed for {Address}", address); }
+        }
+    }
+
+    /// <summary>
+    /// Finds the adapter for an engine address. "adapter:path" goes to that adapter (when it exists);
+    /// anything else goes to the profile's primary target.
+    /// </summary>
+    private (ITargetAdapter? Adapter, ParameterAddress Raw) Route(ParameterAddress address)
+    {
+        if (TargetAddress.TrySplit(address, out var id, out var raw) && _targets.Get(id) is { } other) return (other, raw);
+        return (_targets.Get(_profile.Target), address);
     }
 
     private void MoveBank(int delta)
@@ -420,6 +492,7 @@ public sealed class ControlEngine
         {
             if (!touched) _surface.Faders[strip] = 0;
             _surface.Rings[strip] = RingState.Off;
+            _surface.EncoderValues[strip] = 0;
             _surface.LcdTop[strip] = SurfaceText.Cell("");
             _surface.LcdBottom[strip] = SurfaceText.Cell("");
             _surface.LcdColors[strip] = LcdColor.Off;
@@ -442,6 +515,7 @@ public sealed class ControlEngine
         if (ch.Encoders.TryGetValue(_layer, out var enc))
         {
             double v = Normalized(enc.Address, enc.Converter, enc.Default);
+            _surface.EncoderValues[strip] = v;
             var ring = RingState.FromValue(v, enc.Ring);
             _surface.Rings[strip] = enc.Ring == RingMode.BoostCut && Math.Abs(v - 0.5) < 0.005 ? ring with { Center = true } : ring;
             _surface.LcdBottom[strip] = _showEncoderValues
@@ -450,6 +524,7 @@ public sealed class ControlEngine
         }
         else
         {
+            _surface.EncoderValues[strip] = 0;
             _surface.Rings[strip] = RingState.Off;
             _surface.LcdBottom[strip] = SurfaceText.Cell(ch.Fader?.Converter.Format(fader) ?? "");
         }
@@ -497,10 +572,11 @@ public sealed class ControlEngine
     {
         var value = converter.ToTarget(normalized);
         if (_mixer.Set(address, value)) _changes[address.Value] = value; // optimistic; the target echo confirms or corrects
-        if (_targets.Get(_profile.Target) is { } adapter)
+        var (adapter, raw) = Route(address);
+        if (adapter is not null)
         {
-            try { adapter.Send(new SetParameter(address, value)); }
-            catch (Exception ex) { _log.LogWarning(ex, "Adapter {Id} failed to send {Address}", adapter.Id, address); }
+            try { adapter.Send(new SetParameter(raw, value)); }
+            catch (Exception ex) { _log.LogWarning(ex, "Adapter {Id} failed to send {Address}", adapter.Id, raw); }
         }
     }
 

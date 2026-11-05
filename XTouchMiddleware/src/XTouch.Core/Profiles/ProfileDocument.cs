@@ -68,6 +68,12 @@ public enum ButtonMode { Toggle, Momentary, Trigger }
 public sealed class BindingDefinition
 {
     public string Address { get; set; } = "";
+
+    /// <summary>
+    /// Target adapter for this binding when it is not the profile's target (e.g. "iot").
+    /// Equivalent to writing the address as "iot:device/parameter".
+    /// </summary>
+    public string? Target { get; set; }
     public string? Converter { get; set; }
     public ButtonMode? Mode { get; set; }
     /// <summary>Value sent for <see cref="ButtonMode.Trigger"/> (normalized). Default 1.</summary>

@@ -22,7 +22,10 @@ What works:
 - **Displays:** the 7-segment display shows the encoder layer and the visible channel range.
 - **Profiles** are JSON mappings with validation. Edits apply immediately, with no restart.
 - **Reconnects** happen automatically when the X-Touch is replugged or the console reboots.
-- **Desktop UI:** a live on-screen copy of the surface that also works as a virtual X-Touch, a profile editor, the service log, MIDI trace and connection settings.
+- **Desktop UI:** a live on-screen copy of the surface that also works as a virtual X-Touch, a profile editor, IoT device controls, the service log, MIDI trace and connection settings.
+- **IP controllers:** TouchOSC, Companion, Crestron, AMX, Q-SYS, Node-RED and others can drive everything over **OSC**, a **TCP text protocol** or **HTTP**, and receive live feedback. See [doc 13](../docs/xtouch-middleware/13-ip-control.md).
+- **IoT devices:** smart lights, plugs and Home Assistant devices can be switched and dimmed from the X-Touch (F7/F8 by default), any IP controller or the Devices tab. Presets cover Tasmota, Shelly, WLED and Home Assistant. See [doc 14](../docs/xtouch-middleware/14-iot.md).
+- **Bluetooth:** works today through Bluetooth MIDI adapters and Home Assistant, with no code changes. See [doc 12](../docs/xtouch-middleware/12-bluetooth.md) for the options and how native support would be added.
 
 ## Quick start without hardware (demo mode)
 
@@ -44,6 +47,8 @@ meters. In demo mode the emulator stands in for the console:
 - Drag a fader and the value round-trips through the emulator.
 - Drag or scroll an encoder to turn it.
 - Click MUTE, BANK ►, the layer buttons and the other surface buttons as you would on the hardware.
+- **F7 / F8** switch the demo's virtual stage and house lights; watch them change in the **Devices** tab.
+- OSC (udp 9000) and the TCP text protocol (tcp 9100) are on, for this computer only. Try `nc 127.0.0.1 9100`, then type `SUBSCRIBE` and `FADER 1 0.3`.
 
 ## Desktop shortcut (Windows)
 
@@ -99,6 +104,10 @@ The service reads its settings in this order, later sources overriding earlier o
 | `Profiles:Active` | `x32-default` | Profile used on first start. After that, the last one activated is used |
 | `Api:Url` | `http://127.0.0.1:5280` | API address. A non-loopback address requires `Api:Token` |
 | `Api:Token` | — | Bearer token for `/api` and `/hub` |
+| `Control:Osc:Enabled` / `Port` / `Bind` | `false` / `9000` / `0.0.0.0` | OSC control for IP controllers ([doc 13](../docs/xtouch-middleware/13-ip-control.md)) |
+| `Control:Tcp:Enabled` / `Port` / `Token` | `false` / `9100` / — | TCP text protocol control |
+| `Targets:Iot:Devices` | — | IoT devices ([doc 14](../docs/xtouch-middleware/14-iot.md)) |
+| `Targets:Iot:Mqtt:Host` | — | MQTT broker for MQTT devices |
 
 Relative paths resolve next to the executable. Logs go to `logs/xtouch-YYYYMMDD.log`.
 
@@ -119,6 +128,8 @@ The format is documented in
 | `GET/PUT/DELETE /api/profiles/{id}`, `POST /api/profiles/{id}/activate`, `POST /api/profiles/validate` | Profile management |
 | `GET /api/midi/ports`, `GET /api/targets`, `GET /api/targets/{id}/catalog`, `GET /api/reference` | Discovery |
 | `POST /api/surface/selftest` | Light every LED and sweep every fader |
+| `POST /api/control/...`, `GET/PUT /api/parameters/{address}`, `GET /api/events` | Control API for IP controllers, and a Server-Sent Events feedback stream ([doc 13](../docs/xtouch-middleware/13-ip-control.md)) |
+| `GET /api/iot/devices`, `GET /api/iot/presets` | IoT devices with live values, available presets |
 | SignalR `/hub` | Live `Status`, `Surface`, `Logs` and `Trace` pushes; commands such as `MoveFader`, `PressButton`, `TurnEncoder`, `ShiftBank`, `SetLayer` and `SetTrace` |
 
 Contracts are in `src/XTouch.Contracts`.
@@ -131,8 +142,9 @@ Contracts are in `src/XTouch.Contracts`.
 | `XTouch.Surface` | MCU decoder and encoder, DryWetMIDI, virtual and tracing transports, feedback renderer |
 | `XTouch.Core` | Control engine, profiles (model, compiler, store), value converters, loopback target |
 | `XTouch.Targets.X32` | OSC codec, X32 adapter, X32 emulator |
+| `XTouch.Targets.Iot` | IoT adapter: virtual, HTTP and MQTT devices, presets |
 | `XTouch.Contracts` | DTOs shared by the service and the UI |
-| `XTouch.Service` | ASP.NET Core host: workers, SignalR hub, REST, logging |
+| `XTouch.Service` | ASP.NET Core host: workers, SignalR hub, REST, OSC and TCP control servers, logging |
 | `XTouch.UI` | Avalonia desktop app |
 | `tests/*` | Unit, adapter, integration (full service in-process) and headless UI tests |
 
@@ -172,7 +184,10 @@ troubleshooting.
 - The real X-Touch and X32 have not been tested yet. Everything was verified against the virtual surface and the X32 emulator. Run the hardware checklist in [doc 09](../docs/xtouch-middleware/09-testing-and-simulation.md#95-hardware-acceptance-checklist) before relying on it.
 - Two X-Touch details depend on the firmware: the scribble-strip color SysEx (`0x72`) and the meter step scale. Confirm them with the MIDI trace on the Diagnostics tab.
 - X32 meter indexes in the default profile assume `/meters/1` order: 32 inputs, then aux, then buses at 48+. Verify them against your console firmware.
+- OSC has no authentication. When it is enabled on a network, use `Control:Osc:AllowedClients` or a dedicated control network.
+- IoT presets follow each vendor's published API but have only been tested against simulated devices.
 - Not supported yet:
+  - native Bluetooth inside the service (OS and adapter routes work; see [doc 12](../docs/xtouch-middleware/12-bluetooth.md))
   - HUI mode, the Xctl/Ethernet mode, and the X-Touch Extender
   - a form-based mapping editor (profiles are edited as JSON with server-side validation)
   - a tray icon

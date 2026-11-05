@@ -48,6 +48,9 @@ public static class DefaultProfiles
         };
         for (int g = 1; g <= 6; g++)
             doc.Buttons[$"F{g}"] = new() { Address = $"config/mute/{g}", Converter = "toggle", Mode = ButtonMode.Toggle };
+        // IoT examples: these work when Targets:Iot defines devices with these ids (see README).
+        doc.Buttons["F7"] = new() { Target = "iot", Address = "stage-lights/power", Converter = "toggle", Mode = ButtonMode.Toggle };
+        doc.Buttons["F8"] = new() { Target = "iot", Address = "house-lights/power", Converter = "toggle", Mode = ButtonMode.Toggle };
         return doc;
     }
 
