@@ -36,6 +36,9 @@
       <TabItem Header="Surface">
         <v:SurfaceView DataContext="{Binding Surface}" />
       </TabItem>
+      <TabItem Header="Connections">
+        <v:ConnectionsView DataContext="{Binding Connections}" />
+      </TabItem>
       <TabItem Header="Profiles">
         <v:ProfilesView DataContext="{Binding Profiles}" />
       </TabItem>

@@ -48,6 +48,7 @@ code and its README are current.
 | 12 | [Bluetooth](12-bluetooth.md) | Wireless X-Touch and Bluetooth devices: no-code routes and how native support would be added |
 | 13 | [IP Control](13-ip-control.md) | OSC, TCP text protocol and HTTP control API for third-party controllers |
 | 14 | [IoT Devices](14-iot.md) | Smart lights, plugs and Home Assistant devices as targets |
+| 15 | [DAW Mode](15-daw.md) | The middleware between the X-Touch and any DAW over virtual MIDI ports |
 
 ## Technology choices at a glance
 

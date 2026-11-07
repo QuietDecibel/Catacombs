@@ -14,6 +14,12 @@ public sealed class ProfileDocument
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Target { get; set; } = "x32";
+
+    /// <summary>
+    /// Mapped (default): the profile maps controls to target parameters. Passthrough: the target (a DAW speaking
+    /// Mackie Control) drives the whole surface; only the profile's "buttons" stay local.
+    /// </summary>
+    public ProfileMode Mode { get; set; } = ProfileMode.Mapped;
     public List<ChannelDefinition> Channels { get; set; } = [];
     public StripTemplate Strip { get; set; } = new();
     public List<LayerDefinition> Layers { get; set; } = [];
@@ -36,6 +42,8 @@ public sealed class ProfileDocument
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 }
+
+public enum ProfileMode { Mapped, Passthrough }
 
 public sealed class ChannelDefinition
 {

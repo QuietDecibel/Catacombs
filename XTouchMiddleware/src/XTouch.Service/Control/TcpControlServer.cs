@@ -11,6 +11,11 @@ public sealed class TcpControlServer(
 {
     private const int MaxLineLength = 4096;
     private int _clients;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Since, DateTime LastSeen)> _sessions = new();
+
+    /// <summary>Connected clients.</summary>
+    public IReadOnlyList<(string Address, DateTime Since, DateTime LastSeen)> Clients() =>
+        _sessions.Select(kv => (kv.Key, kv.Value.Since, kv.Value.LastSeen)).ToList();
 
     /// <summary>The port actually listened on (useful when configured as 0).</summary>
     public int Port { get; private set; }
@@ -65,6 +70,8 @@ public sealed class TcpControlServer(
     private async Task ServeAsync(TcpClient client, IPEndPoint remote, string? token, CancellationToken ct)
     {
         log.LogInformation("TCP control client connected: {Remote}", remote);
+        var key = remote.ToString();
+        _sessions[key] = (DateTime.UtcNow, DateTime.UtcNow);
         var session = new TextProtocolSession(actions, state, token);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var writeLock = new SemaphoreSlim(1, 1);
@@ -103,6 +110,7 @@ public sealed class TcpControlServer(
                 {
                     var line = await ReadLineAsync(reader, linked.Token);
                     if (line is null) break;
+                    _sessions[key] = (_sessions.TryGetValue(key, out var info) ? info.Since : DateTime.UtcNow, DateTime.UtcNow);
                     await WriteLines(session.Execute(line));
                 }
                 linked.Cancel();
@@ -116,6 +124,7 @@ public sealed class TcpControlServer(
         finally
         {
             Interlocked.Decrement(ref _clients);
+            _sessions.TryRemove(key, out _);
             log.LogInformation("TCP control client disconnected: {Remote}", remote);
         }
     }

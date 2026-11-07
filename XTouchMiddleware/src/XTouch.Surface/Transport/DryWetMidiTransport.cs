@@ -18,6 +18,9 @@ public sealed class DryWetMidiTransport(IOptions<SurfaceOptions> options, ILogge
     private bool _platformWarned;
 
     public string Name => _in?.Name ?? _opt.InputPortName;
+
+    /// <summary>Why the last connection attempt failed, in plain words; null when connected.</summary>
+    public string? LastError { get; private set; }
     public bool IsConnected { get { lock (_gate) return _in is not null && _out is not null; } }
     public event Action<ReadOnlyMemory<byte>>? MessageReceived;
     public event Action<bool>? ConnectionChanged;
@@ -58,6 +61,12 @@ public sealed class DryWetMidiTransport(IOptions<SurfaceOptions> options, ILogge
             var output = OutputDevice.GetAll().FirstOrDefault(d => Match(d.Name, _opt.OutputPortName));
             if (input is null || output is null)
             {
+                LastError = (input, output) switch
+                {
+                    (null, null) => $"No MIDI ports matching '{_opt.InputPortName}' / '{_opt.OutputPortName}'",
+                    (null, _) => $"No MIDI input port matching '{_opt.InputPortName}'",
+                    _ => $"No MIDI output port matching '{_opt.OutputPortName}'",
+                };
                 input?.Dispose();
                 output?.Dispose();
                 return false;
@@ -68,6 +77,7 @@ public sealed class DryWetMidiTransport(IOptions<SurfaceOptions> options, ILogge
             output.ErrorOccurred += (_, e) => OnDeviceError(e.Exception);
             input.StartEventsListening();
             lock (_gate) { _in = input; _out = output; }
+            LastError = null;
 
             log.LogInformation("Connected to surface: in={In} out={Out}", input.Name, output.Name);
             ConnectionChanged?.Invoke(true);
@@ -75,6 +85,7 @@ public sealed class DryWetMidiTransport(IOptions<SurfaceOptions> options, ILogge
         }
         catch (Exception ex) when (ex is PlatformNotSupportedException or TypeInitializationException or DllNotFoundException)
         {
+            LastError = "MIDI devices are not supported on this operating system";
             if (!_platformWarned)
             {
                 log.LogError(ex, "MIDI devices are not supported on this platform. Use Surface:Transport=Virtual, or run on Windows/macOS.");
@@ -84,7 +95,9 @@ public sealed class DryWetMidiTransport(IOptions<SurfaceOptions> options, ILogge
         }
         catch (Exception ex)
         {
-            log.LogDebug(ex, "Surface not available yet");
+            // On Windows a MIDI port can be open in only one program at a time.
+            LastError = $"Port found but could not be opened (probably in use by another program): {ex.Message}";
+            log.LogDebug(ex, "MIDI port not available yet");
             Close();
             return false;
         }

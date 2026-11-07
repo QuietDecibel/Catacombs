@@ -21,6 +21,8 @@ public sealed class CompiledProfile
     public required string Id { get; init; }
     public required string Name { get; init; }
     public required string Target { get; init; }
+    public ProfileMode Mode { get; init; } = ProfileMode.Mapped;
+    public bool IsPassthrough => Mode == ProfileMode.Passthrough;
     public required IReadOnlyList<CompiledChannel> Channels { get; init; }
     public required IReadOnlyList<CompiledLayer> Layers { get; init; }
     public required string DefaultLayer { get; init; }

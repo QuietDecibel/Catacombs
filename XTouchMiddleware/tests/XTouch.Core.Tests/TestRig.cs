@@ -12,6 +12,7 @@ public sealed class TestRig
 {
     public LoopbackTarget Target { get; } = new("x32");
     public LoopbackTarget Iot { get; } = new("iot");
+    public LoopbackTarget Daw { get; } = new("daw");
     public EngineChannel Channel { get; } = new();
     public ControlEngine Engine { get; }
     public List<TargetEvent> Pending { get; } = [];
@@ -19,11 +20,12 @@ public sealed class TestRig
 
     public TestRig(ProfileDocument? profile = null)
     {
-        Engine = new ControlEngine(Channel, new TargetRegistry([Target, Iot]), new NullSink(), new NullStateBroadcaster(),
+        Engine = new ControlEngine(Channel, new TargetRegistry([Target, Iot, Daw]), new NullSink(), new NullStateBroadcaster(),
             ProfileCompiler.Compile(profile ?? DefaultProfiles.X32()), NullLogger<ControlEngine>.Instance);
         // Capture the loopback echo instead of running the async loop.
         _ = Target.RunAsync(e => Pending.Add(e), _ => { }, CancellationToken.None);
         _ = Iot.RunAsync(e => IotPending.Add(e), _ => { }, CancellationToken.None);
+        _ = Daw.RunAsync(_ => { }, _ => { }, CancellationToken.None);
     }
 
     public SurfaceState Surface => Engine.Surface;

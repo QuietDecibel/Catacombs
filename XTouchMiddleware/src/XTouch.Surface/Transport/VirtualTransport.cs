@@ -18,6 +18,9 @@ public sealed class VirtualTransport : IMidiTransport
     public event Action<ReadOnlyMemory<byte>>? MessageReceived;
     public event Action<bool>? ConnectionChanged;
 
+    /// <summary>Raised for every message sent (lets a simulated peer react).</summary>
+    public event Action<byte[]>? MessageSent;
+
     public Task ConnectAsync(CancellationToken ct)
     {
         if (!IsConnected)
@@ -31,11 +34,13 @@ public sealed class VirtualTransport : IMidiTransport
     public void Send(ReadOnlySpan<byte> message)
     {
         if (!IsConnected) return;
+        var copy = message.ToArray();
         lock (_gate)
         {
-            _sent.Add(message.ToArray());
+            _sent.Add(copy);
             if (_sent.Count > MaxRetained) _sent.RemoveRange(0, _sent.Count - MaxRetained);
         }
+        MessageSent?.Invoke(copy);
     }
 
     public IReadOnlyList<byte[]> Sent { get { lock (_gate) return [.. _sent]; } }

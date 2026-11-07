@@ -105,7 +105,7 @@ public class MainWindowTests
         await vm.Profiles.DuplicateCommand.ExecuteAsync(null);
         Assert.Contains("Save my-copy", client.Calls);
 
-        vm.SelectedTab = 1;
+        vm.SelectedTab = 2;
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Capture(window, "profiles.png");
@@ -125,7 +125,7 @@ public class MainWindowTests
         vm.Diagnostics.TraceEnabled = true;
         Assert.Contains("Trace True", client.Calls);
 
-        vm.SelectedTab = 3;
+        vm.SelectedTab = 4;
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Capture(window, "diagnostics.png");
@@ -181,13 +181,52 @@ public class DevicesTabTests
         Assert.Equal(calls, client.Calls.Count); // values from the service are not echoed back
         Assert.Single(vm.Settings.ControlInterfaces);
 
-        vm.SelectedTab = 2;
+        vm.SelectedTab = 3;
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         var dir = Environment.GetEnvironmentVariable("XTOUCH_SCREENSHOT_DIR") ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
         Directory.CreateDirectory(dir);
 #pragma warning disable CS0618
         window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "devices.png"));
+#pragma warning restore CS0618
+    }
+}
+
+public class ConnectionsTabTests
+{
+    [AvaloniaFact]
+    public async Task Connections_tab_shows_the_daw_and_everything_else()
+    {
+        var client = new FakeServiceClient();
+        var vm = new MainWindowViewModel(client, new UiSettings());
+        var window = new MainWindow { DataContext = vm };
+        window.Show();
+        await vm.ConnectAsync();
+        var status = FakeServiceClient.SampleStatus() with
+        {
+            Mode = "Passthrough",
+            Targets = [new XTouch.Contracts.TargetStatusDto("daw", "DAW: REAPER (Mackie Control)", true)],
+        };
+        client.PushStatus(status);
+        await vm.Connections.Refresh();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(vm.Connections.DawLinked);
+        Assert.Equal("Connected to REAPER", vm.Connections.DawTitle);
+        Assert.Contains("XTM Surface", vm.Connections.DawPorts);
+        Assert.Contains(vm.Connections.Rows, r => r.Name == "X-Touch" && r.Ok);
+        Assert.Contains(vm.Connections.Rows, r => r.Name == "IoT devices" && !r.Ok);
+        Assert.Contains("OSC  192.168.1.40:9001", vm.Connections.ControlClients[0]);
+        Assert.Equal("DAW mode · REAPER (Mackie Control)", vm.ProfileText);
+        Assert.StartsWith("DAW mode", vm.Surface.BankText);
+
+        vm.SelectedTab = 1;
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var dir = Environment.GetEnvironmentVariable("XTOUCH_SCREENSHOT_DIR") ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
+        Directory.CreateDirectory(dir);
+#pragma warning disable CS0618
+        window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "connections.png"));
 #pragma warning restore CS0618
     }
 }

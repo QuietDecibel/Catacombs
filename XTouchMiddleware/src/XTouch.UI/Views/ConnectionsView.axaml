@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:XTouch.UI.ViewModels"
+             xmlns:conv="using:XTouch.UI.Converters"
+             x:Class="XTouch.UI.Views.ConnectionsView"
+             x:DataType="vm:ConnectionsViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="14" MaxWidth="1100" HorizontalAlignment="Left">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <TextBlock Text="{Binding ModeText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+        <TextBlock Text="{Binding Message}" Foreground="#FF6B6B" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <!-- DAW -->
+      <Border Background="{StaticResource StripBrush}" CornerRadius="6" Padding="16">
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Ellipse Width="12" Height="12" VerticalAlignment="Center" Fill="{Binding DawLinked, Converter={x:Static conv:BoolToStatusBrushConverter.Instance}}" />
+            <TextBlock Text="DAW" Classes="caption" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding DawTitle}" FontSize="20" FontWeight="SemiBold" />
+          </StackPanel>
+          <TextBlock Text="{Binding DawPorts}" FontFamily="{StaticResource MonoFont}" FontSize="12" />
+          <TextBlock Text="{Binding DawDetail}" Classes="caption" />
+          <Border Background="#3A3220" CornerRadius="4" Padding="10,6" IsVisible="{Binding DawHint, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding DawHint}" Foreground="#F2D33D" TextWrapping="Wrap" />
+          </Border>
+          <Expander Header="How to point a DAW at the middleware" Margin="0,4,0,0">
+            <ItemsControl ItemsSource="{Binding DawSetup}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ConnectionRow">
+                  <Grid ColumnDefinitions="140,*" Margin="0,3">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1" Text="{Binding Detail}" TextWrapping="Wrap" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Expander>
+        </StackPanel>
+      </Border>
+
+      <!-- Everything else -->
+      <Border Background="{StaticResource StripBrush}" CornerRadius="6" Padding="16">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Connections" Classes="h2" />
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ConnectionRow">
+                <Grid ColumnDefinitions="20,120,*" Margin="0,4">
+                  <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{Binding Ok, Converter={x:Static conv:BoolToStatusBrushConverter.Instance}}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="2" Text="{Binding Detail}" TextWrapping="Wrap" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Background="{StaticResource StripBrush}" CornerRadius="6" Padding="16">
+        <StackPanel Spacing="6">
+          <TextBlock Text="IP controllers" Classes="h2" />
+          <ItemsControl ItemsSource="{Binding ControlClients}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

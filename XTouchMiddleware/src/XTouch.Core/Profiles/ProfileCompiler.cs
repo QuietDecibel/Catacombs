@@ -22,7 +22,7 @@ public static partial class ProfileCompiler
         if (string.IsNullOrWhiteSpace(doc.Id)) errors.Add("id is required");
         else if (!IdPattern().IsMatch(doc.Id)) errors.Add("id may contain only letters, digits, '-' and '_'");
         if (string.IsNullOrWhiteSpace(doc.Target)) errors.Add("target is required");
-        if (doc.Channels.Count == 0) errors.Add("at least one channel is required");
+        if (doc.Channels.Count == 0 && doc.Mode == ProfileMode.Mapped) errors.Add("at least one channel is required");
 
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < doc.Channels.Count; i++)
@@ -121,6 +121,7 @@ public static partial class ProfileCompiler
             Id = doc.Id,
             Name = string.IsNullOrWhiteSpace(doc.Name) ? doc.Id : doc.Name,
             Target = doc.Target,
+            Mode = doc.Mode,
             Channels = channels,
             Layers = layers,
             DefaultLayer = doc.DefaultLayer ?? layers.FirstOrDefault()?.Id ?? "",

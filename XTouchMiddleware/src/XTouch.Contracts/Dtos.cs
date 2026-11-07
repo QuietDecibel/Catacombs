@@ -25,10 +25,36 @@ public sealed record StatusDto(
     IReadOnlyList<LayerDto> Layers,
     bool ShowEncoderValues,
     bool TraceEnabled,
-    IReadOnlyList<string> ControlInterfaces)
+    IReadOnlyList<string> ControlInterfaces,
+    string Mode = "Mapped")
 {
     public static StatusDto Empty { get; } = new(ApiInfo.Version, false, null, "", [], "", "", 0, 0, "", [], false, false, []);
+
+    /// <summary>True while a DAW drives the surface (Passthrough profile).</summary>
+    public bool IsDawMode => Mode == "Passthrough";
 }
+
+/// <summary>The DAW link (the middleware posing as a Mackie Control surface on two virtual MIDI ports).</summary>
+public sealed record DawStatusDto(
+    bool Enabled, string Transport, string ToDawPort, string FromDawPort,
+    bool PortsOpen, string? PortError, bool LinkActive, DateTimeOffset? LastMessage, bool Handshake,
+    IReadOnlyList<string> DetectedDaws, string? ActiveDaw, string? Hint, bool AutoSwitch, string DawProfile);
+
+public sealed record SurfaceConnectionDto(string Transport, string? Port, bool Connected, string? Error);
+
+public sealed record ControlClientDto(string Protocol, string Address, DateTimeOffset Since, DateTimeOffset LastSeen);
+
+/// <summary>Everything the service is connected to, for the Connections tab.</summary>
+public sealed record ConnectionsDto(
+    SurfaceConnectionDto Surface,
+    IReadOnlyList<TargetStatusDto> Targets,
+    DawStatusDto Daw,
+    IReadOnlyList<ControlClientDto> ControlClients,
+    IReadOnlyList<string> ControlInterfaces,
+    int IotDevices,
+    int IotDevicesOnline,
+    string ActiveProfile,
+    string Mode);
 
 public sealed record IotParameterDto(string Key, string Name, string Kind, double? Value, string? Text);
 

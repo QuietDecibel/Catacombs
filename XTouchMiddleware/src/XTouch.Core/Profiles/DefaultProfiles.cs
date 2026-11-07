@@ -54,5 +54,14 @@ public static class DefaultProfiles
         return doc;
     }
 
-    public static IEnumerable<ProfileDocument> All() => [X32()];
+    /// <summary>Any DAW over Mackie Control: the DAW drives the whole surface. Add "buttons" to keep some local (e.g. IoT).</summary>
+    public static ProfileDocument DawMcu() => new()
+    {
+        Id = "daw-mcu",
+        Name = "DAW (Mackie Control)",
+        Target = "daw",
+        Mode = ProfileMode.Passthrough,
+    };
+
+    public static IEnumerable<ProfileDocument> All() => [X32(), DawMcu()];
 }

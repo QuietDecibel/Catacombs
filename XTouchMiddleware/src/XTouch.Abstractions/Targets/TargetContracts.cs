@@ -1,3 +1,5 @@
+using XTouch.Abstractions;
+
 namespace XTouch.Abstractions.Targets;
 
 /// <summary>Adapter-specific parameter path, e.g. "ch/03/mix/fader". Opaque to the engine.</summary>
@@ -73,3 +75,23 @@ public interface ITargetAdapter : IAsyncDisposable
     /// <summary>Requests current values for everything in the catalog.</summary>
     void SyncAll();
 }
+
+// ----- Surface pass-through (DAW mode) -----
+
+/// <summary>Forward a surface event unchanged to a target that speaks the surface protocol itself (a DAW).</summary>
+public sealed record ForwardSurfaceEvent(SurfaceEvent Event) : TargetCommand;
+
+/// <summary>Ask a pass-through target to re-send everything it last told the surface (used after switching profiles).</summary>
+public sealed record RequestSurfaceImage : TargetCommand;
+
+/// <summary>Feedback a DAW sent for the surface, already decoded from Mackie Control.</summary>
+public abstract record SurfaceFeedback : TargetEvent;
+public sealed record FaderFeedback(int Strip, double Value) : SurfaceFeedback;
+public sealed record LedFeedback(int Note, LedState State) : SurfaceFeedback;
+public sealed record RingFeedback(int Strip, RingState Ring) : SurfaceFeedback;
+public sealed record MeterFeedback(int Strip, int Level) : SurfaceFeedback;
+/// <summary>LCD text at an offset into the 112-character buffer (0–55 top line, 56–111 bottom line).</summary>
+public sealed record LcdFeedback(int Offset, string Text) : SurfaceFeedback;
+public sealed record LcdColorFeedback(IReadOnlyList<LcdColor> Colors) : SurfaceFeedback;
+/// <summary>One 7-segment character; Index as in SurfaceState.Display (0–1 assignment, 2–11 timecode).</summary>
+public sealed record DisplayFeedback(int Index, char Character, bool Dot) : SurfaceFeedback;

@@ -111,6 +111,11 @@ public sealed class ControlEngine
 
     private void OnSurface(SurfaceEvent e)
     {
+        if (_profile.IsPassthrough)
+        {
+            OnSurfacePassthrough(e);
+            return;
+        }
         switch (e)
         {
             case FaderTouched t when t.Strip <= MasterFader:
@@ -246,6 +251,9 @@ public sealed class ControlEngine
             case MeterFrame m when primary:
                 UpdateMeters(m);
                 break;
+            case SurfaceFeedback f when primary && _profile.IsPassthrough:
+                ApplyFeedback(f);
+                break;
         }
     }
 
@@ -301,6 +309,7 @@ public sealed class ControlEngine
     {
         _targetConnected[t.AdapterId] = t.Connected;
         _status = null;
+        if (_profile.IsPassthrough && string.Equals(t.AdapterId, _profile.Target, StringComparison.OrdinalIgnoreCase)) RepaintAll();
         if (t.Connected) QueryAll(t.AdapterId);
     }
 
@@ -308,6 +317,9 @@ public sealed class ControlEngine
     {
         switch (c)
         {
+            case SetBankOffset or ShiftBank or SetLayer or SetStripButton or SetEncoderValue when _profile.IsPassthrough:
+                OnCommandPassthrough(c);
+                break;
             case SetBankOffset b: MoveBank(b.Offset - _bankOffset); break;
             case ShiftBank b: MoveBank(b.Delta); break;
             case SetLayer l: SetActiveLayer(l.LayerId); break;
@@ -370,6 +382,7 @@ public sealed class ControlEngine
 
     private void LoadProfile(CompiledProfile profile)
     {
+        if (profile.IsPassthrough || _profile.IsPassthrough) BlankSurface(); // nothing of the old mode may linger
         _profile = profile;
         _layer = profile.Layers.Any(l => l.Id == _layer) ? _layer : profile.DefaultLayer;
         _bankOffset = Math.Clamp(_bankOffset, 0, MaxBankOffset);
@@ -477,6 +490,11 @@ public sealed class ControlEngine
     private void RepaintAll()
     {
         if (_selfTestRunning) return;
+        if (_profile.IsPassthrough)
+        {
+            RepaintPassthrough();
+            return;
+        }
         for (int s = 0; s < Strips; s++) UpdateStrip(s);
         UpdateMaster();
         UpdateGlobals();
@@ -484,7 +502,7 @@ public sealed class ControlEngine
 
     private void UpdateStrip(int strip)
     {
-        if (_selfTestRunning) return;
+        if (_selfTestRunning || _profile.IsPassthrough) return;
         var ch = ChannelAt(strip);
         bool touched = _surface.FaderTouched[strip];
 
@@ -538,13 +556,18 @@ public sealed class ControlEngine
 
     private void UpdateMaster()
     {
-        if (_selfTestRunning || _surface.FaderTouched[MasterFader]) return;
+        if (_selfTestRunning || _profile.IsPassthrough || _surface.FaderTouched[MasterFader]) return;
         _surface.Faders[MasterFader] = _profile.Master is { } m ? Normalized(m.Address, m.Converter, 0) : 0;
     }
 
     private void UpdateGlobals()
     {
         if (_selfTestRunning) return;
+        if (_profile.IsPassthrough)
+        {
+            foreach (var (note, b) in _profile.Buttons) _surface.Leds[note] = Led(b); // reserved buttons stay ours
+            return;
+        }
         foreach (var layer in _profile.Layers)
             if (layer.ButtonNote is { } note) _surface.Leds[note] = layer.Id == _layer ? LedState.On : LedState.Off;
         foreach (var (note, b) in _profile.Buttons) _surface.Leds[note] = Led(b);
@@ -580,6 +603,177 @@ public sealed class ControlEngine
         }
     }
 
+    // =====================================================================
+    // Passthrough (DAW) mode: the target drives the surface through Mackie Control
+    // =====================================================================
+
+    /// <summary>The six assign buttons act as "layers" in DAW mode, so UIs and IP controllers can pick them by id.</summary>
+    private static readonly (string Id, string Label, int Note)[] AssignButtons =
+    [
+        ("TRACK", "TRACK", AssignTrack), ("SEND", "SEND", AssignSend), ("PAN", "PAN", AssignPan),
+        ("PLUGIN", "PLUG-IN", AssignPlugin), ("EQ", "EQ", AssignEq), ("INST", "INST", AssignInstrument),
+    ];
+
+    private void OnSurfacePassthrough(SurfaceEvent e)
+    {
+        switch (e)
+        {
+            // Buttons listed in the profile stay local (e.g. IoT); everything else belongs to the DAW.
+            case ButtonChanged b when _profile.Buttons.TryGetValue(b.Note, out var binding):
+                if (b.IsPressed)
+                {
+                    switch (binding.Mode)
+                    {
+                        case ButtonMode.Toggle: Toggle(binding); break;
+                        case ButtonMode.Momentary: SendNormalized(binding, 1); break;
+                        case ButtonMode.Trigger: SendNormalized(binding, binding.TriggerValue); break;
+                    }
+                }
+                else if (binding.Mode == ButtonMode.Momentary)
+                {
+                    SendNormalized(binding, 0);
+                }
+                UpdateGlobals();
+                return;
+            case FaderTouched t when t.Strip <= MasterFader:
+                _surface.FaderTouched[t.Strip] = t.IsTouched;
+                break;
+            case FaderMoved f when f.Strip <= MasterFader:
+                _surface.Faders[f.Strip] = f.Value;
+                break;
+        }
+        Forward(e);
+    }
+
+    private void Forward(SurfaceEvent e)
+    {
+        if (_targets.Get(_profile.Target) is not { } adapter) return;
+        try { adapter.Send(new ForwardSurfaceEvent(e)); }
+        catch (Exception ex) { _log.LogWarning(ex, "Forwarding to {Target} failed", _profile.Target); }
+    }
+
+    private void PressForward(int note)
+    {
+        OnSurfacePassthrough(new ButtonChanged(note, true));
+        OnSurfacePassthrough(new ButtonChanged(note, false));
+    }
+
+    private void OnCommandPassthrough(EngineCommand c)
+    {
+        switch (c)
+        {
+            case ShiftBank b:
+            {
+                int delta = b.Delta;
+                while (Math.Abs(delta) >= Strips) { PressForward(delta > 0 ? BankRight : BankLeft); delta -= Math.Sign(delta) * Strips; }
+                while (delta != 0) { PressForward(delta > 0 ? ChannelRight : ChannelLeft); delta -= Math.Sign(delta); }
+                break;
+            }
+            case SetLayer l when AssignButtons.FirstOrDefault(a => string.Equals(a.Id, l.LayerId, StringComparison.OrdinalIgnoreCase)) is { Label: not null } a:
+                PressForward(a.Note);
+                break;
+            case SetStripButton b when b.Strip is >= 0 and < Strips:
+            {
+                int note = b.Kind switch
+                {
+                    StripButton.Rec => RecBase, StripButton.Solo => SoloBase, StripButton.Mute => MuteBase, _ => SelectBase,
+                } + b.Strip;
+                bool lit = _surface.Leds[note] != LedState.Off;
+                if (b.On is null || b.On != lit) PressForward(note); // DAWs toggle on press
+                break;
+            }
+            default:
+                _log.LogDebug("{Command} is not available while a DAW drives the surface", c.GetType().Name);
+                break;
+        }
+    }
+
+    private void ApplyFeedback(SurfaceFeedback f)
+    {
+        if (_selfTestRunning) return;
+        switch (f)
+        {
+            case FaderFeedback x when x.Strip <= MasterFader:
+                if (!_surface.FaderTouched[x.Strip]) _surface.Faders[x.Strip] = Math.Clamp(x.Value, 0, 1);
+                break;
+            case LedFeedback x when x.Note <= LastLedNote && !_profile.Buttons.ContainsKey(x.Note):
+                if (x.Note is >= FaderTouchBase and <= FaderTouchBase + MasterFader) break;
+                _surface.Leds[x.Note] = x.State;
+                if (x.Note is >= AssignTrack and <= AssignInstrument) _status = null;
+                break;
+            case RingFeedback x when x.Strip < Strips:
+                _surface.Rings[x.Strip] = x.Ring;
+                _surface.EncoderValues[x.Strip] = x.Ring.Mode switch
+                {
+                    RingMode.Wrap => x.Ring.Position / 11.0,
+                    RingMode.Spread => Math.Clamp((x.Ring.Position - 1) / 5.0, 0, 1),
+                    _ => Math.Clamp((x.Ring.Position - 1) / 10.0, 0, 1),
+                };
+                break;
+            case MeterFeedback x when x.Strip < Strips:
+                _surface.Meters[x.Strip] = Math.Clamp(x.Level, 0, MeterMax);
+                break;
+            case LcdFeedback x:
+                WriteLcd(x.Offset, x.Text);
+                break;
+            case LcdColorFeedback x:
+                for (int s = 0; s < Strips && s < x.Colors.Count; s++) _surface.LcdColors[s] = x.Colors[s];
+                break;
+            case DisplayFeedback x when x.Index is >= 0 and < SevenSegDigits:
+                var chars = _surface.Display.PadRight(SevenSegDigits).ToCharArray();
+                chars[x.Index] = x.Character;
+                _surface.Display = new string(chars);
+                _surface.DisplayDots[x.Index] = x.Dot;
+                break;
+        }
+    }
+
+    /// <summary>Writes into the 112-character LCD buffer (top line 0–55, bottom 56–111).</summary>
+    private void WriteLcd(int offset, string text)
+    {
+        var buffer = (string.Concat(_surface.LcdTop) + string.Concat(_surface.LcdBottom)).ToCharArray();
+        for (int i = 0; i < text.Length && offset + i < buffer.Length; i++)
+            if (offset + i >= 0) buffer[offset + i] = text[i] is >= ' ' and <= '~' ? text[i] : ' ';
+        for (int s = 0; s < Strips; s++)
+        {
+            string top = new(buffer, s * LcdCellWidth, LcdCellWidth), bottom = new(buffer, LcdLineLength + s * LcdCellWidth, LcdCellWidth);
+            if (top != _surface.LcdTop[s]) _status = null; // strip labels in the status
+            _surface.LcdTop[s] = top;
+            _surface.LcdBottom[s] = bottom;
+        }
+    }
+
+    private void RepaintPassthrough()
+    {
+        UpdateGlobals();
+        if (_targets.Get(_profile.Target) is { IsConnected: true } adapter)
+        {
+            try { adapter.Send(new RequestSurfaceImage()); }
+            catch (Exception ex) { _log.LogWarning(ex, "Could not get the surface image from {Target}", _profile.Target); }
+            return;
+        }
+        // No DAW yet: say so on the scribble strips.
+        BlankSurface();
+        UpdateGlobals();
+        WriteLcd(0, SurfaceText.Fit("          Waiting for a DAW (Mackie Control)", LcdLineLength));
+        WriteLcd(LcdLineLength, SurfaceText.Fit("   Open your DAW - setup help is in the Connections tab", LcdLineLength));
+        Array.Fill(_surface.LcdColors, LcdColor.White);
+    }
+
+    private void BlankSurface()
+    {
+        for (int i = 0; i < SurfaceState.FaderCount; i++) if (!_surface.FaderTouched[i]) _surface.Faders[i] = 0;
+        Array.Clear(_surface.Leds);
+        Array.Fill(_surface.Rings, RingState.Off);
+        Array.Clear(_surface.EncoderValues);
+        Array.Clear(_surface.Meters);
+        for (int s = 0; s < Strips; s++) { _surface.LcdTop[s] = SurfaceText.Cell(""); _surface.LcdBottom[s] = SurfaceText.Cell(""); }
+        Array.Fill(_surface.LcdColors, LcdColor.Off);
+        _surface.Display = new string(' ', SevenSegDigits);
+        Array.Clear(_surface.DisplayDots);
+        _status = null;
+    }
+
     private EngineStatus Status()
     {
         if (_status is not null) return _status;
@@ -588,6 +782,15 @@ public sealed class ControlEngine
         {
             var ch = ChannelAt(s);
             strips[s] = new StripInfo(s, ch?.Index, ch?.Key ?? "", ch?.Label ?? "");
+        }
+        if (_profile.IsPassthrough)
+        {
+            string lit = AssignButtons.FirstOrDefault(a => _surface.Leds[a.Note] != LedState.Off).Id ?? "";
+            for (int s = 0; s < Strips; s++) strips[s] = new StripInfo(s, null, "", _surface.LcdTop[s].Trim());
+            return _status = new EngineStatus(
+                _surfaceConnected, _surfacePort, new Dictionary<string, bool>(_targetConnected),
+                _profile.Id, _profile.Name, 0, 0, lit,
+                AssignButtons.Select(a => (a.Id, a.Label)).ToList(), strips, false, "Passthrough");
         }
         return _status = new EngineStatus(
             _surfaceConnected, _surfacePort,

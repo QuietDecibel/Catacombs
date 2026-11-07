@@ -38,6 +38,7 @@ public interface IServiceClient
     Task<MidiPortsDto> GetMidiPortsAsync();
 
     Task<IReadOnlyList<IotDeviceDto>> GetIotDevicesAsync();
+    Task<ConnectionsDto?> GetConnectionsAsync();
     Task SubscribeParametersAsync(bool on);
     Task SetParameterAsync(string address, double? number, string? text = null);
 }
@@ -190,6 +191,8 @@ public sealed class ServiceClient : IServiceClient, IAsyncDisposable
 
     public async Task<IReadOnlyList<IotDeviceDto>> GetIotDevicesAsync() =>
         await Http.GetFromJsonAsync<List<IotDeviceDto>>("api/iot/devices") ?? [];
+
+    public async Task<ConnectionsDto?> GetConnectionsAsync() => await Http.GetFromJsonAsync<ConnectionsDto>("api/connections");
 
     public Task SubscribeParametersAsync(bool on) => IsConnected ? _hub!.InvokeAsync("SubscribeParameters", on) : Task.CompletedTask;
 

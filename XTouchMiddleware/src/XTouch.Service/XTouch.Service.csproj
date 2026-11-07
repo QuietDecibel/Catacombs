@@ -7,6 +7,7 @@
     <ProjectReference Include="..\XTouch.Targets.X32\XTouch.Targets.X32.csproj" />
     <ProjectReference Include="..\XTouch.Contracts\XTouch.Contracts.csproj" />
     <ProjectReference Include="..\XTouch.Targets.Iot\XTouch.Targets.Iot.csproj" />
+    <ProjectReference Include="..\XTouch.Targets.Daw\XTouch.Targets.Daw.csproj" />
   </ItemGroup>
 
   <ItemGroup>

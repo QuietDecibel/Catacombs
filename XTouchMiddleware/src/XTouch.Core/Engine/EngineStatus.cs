@@ -17,7 +17,8 @@ public sealed record EngineStatus(
     string Layer,
     IReadOnlyList<(string Id, string Label)> Layers,
     IReadOnlyList<StripInfo> Strips,
-    bool ShowEncoderValues)
+    bool ShowEncoderValues,
+    string Mode = "Mapped")
 {
     public static EngineStatus Empty { get; } = new(false, null, new Dictionary<string, bool>(), "", "", 0, 0, "", [], [], false);
 }

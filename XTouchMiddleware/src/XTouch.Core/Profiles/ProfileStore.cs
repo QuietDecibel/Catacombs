@@ -34,11 +34,7 @@ public sealed class ProfileStore : IDisposable
         Directory = Path.GetFullPath(options.Value.Directory);
         System.IO.Directory.CreateDirectory(Directory);
 
-        if (!System.IO.Directory.EnumerateFiles(Directory, "*.json").Any())
-        {
-            foreach (var p in DefaultProfiles.All()) File.WriteAllText(PathFor(p.Id), p.ToJson());
-            _log.LogInformation("Wrote default profiles to {Dir}", Directory);
-        }
+        WriteNewDefaults();
         if (ReadActiveId() is null) WriteActiveId(options.Value.Active);
 
         try
@@ -53,6 +49,35 @@ public sealed class ProfileStore : IDisposable
         {
             _log.LogWarning(ex, "Profile hot-reload disabled (file watching unavailable)");
         }
+    }
+
+    private const string DefaultsFile = ".defaults";
+
+    /// <summary>
+    /// Writes each built-in profile once: on first run all of them, after an upgrade only the new ones.
+    /// A built-in profile the user deleted is not brought back.
+    /// </summary>
+    private void WriteNewDefaults()
+    {
+        var marker = Path.Combine(Directory, DefaultsFile);
+        bool firstRun = !File.Exists(marker);
+        var written = firstRun ? new HashSet<string>() : File.ReadAllLines(marker).Where(l => l.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Installs from before the marker existed: treat profiles already on disk as written.
+        if (firstRun) foreach (var f in System.IO.Directory.EnumerateFiles(Directory, "*.json")) written.Add(Path.GetFileNameWithoutExtension(f));
+
+        bool changed = firstRun;
+        foreach (var p in DefaultProfiles.All())
+        {
+            if (written.Contains(p.Id)) continue;
+            if (!File.Exists(PathFor(p.Id)))
+            {
+                File.WriteAllText(PathFor(p.Id), p.ToJson());
+                _log.LogInformation("Added built-in profile '{Id}' to {Dir}", p.Id, Directory);
+            }
+            written.Add(p.Id);
+            changed = true;
+        }
+        if (changed) File.WriteAllLines(marker, written.Order());
     }
 
     public IReadOnlyList<ProfileSummary> List()

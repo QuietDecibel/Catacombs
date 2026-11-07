@@ -29,7 +29,12 @@ public sealed class OscControlServer(
         public bool Params;
         public long ParamSeq;
         public bool Static;
+        public DateTime Since = DateTime.UtcNow;
     }
+
+    /// <summary>Clients currently receiving feedback.</summary>
+    public IReadOnlyList<(string Address, DateTime Since, DateTime LastSeen)> Clients() =>
+        _clients.Values.Select(c => (c.ReplyTo.ToString(), c.Since, c.Static ? DateTime.UtcNow : c.LastSeen)).ToList();
 
     private readonly ConcurrentDictionary<string, Client> _clients = new();
     private UdpClient? _udp;

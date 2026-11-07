@@ -54,6 +54,12 @@ public sealed class FakeServiceClient : IServiceClient
         new("hall", "Hall light", "Mqtt", "tasmota-mqtt", false, "MQTT broker 192.168.1.10:1883 not reachable",
             [new("power", "Power", "Toggle", 0, null), new("dimmer", "Dimmer", "Continuous", 0.4, null)]),
     ]);
+    public Task<ConnectionsDto?> GetConnectionsAsync() => Task.FromResult<ConnectionsDto?>(new ConnectionsDto(
+        new SurfaceConnectionDto("Midi", "X-TOUCH", true, null),
+        [new TargetStatusDto("x32", "Behringer X32 @ 192.168.1.50:10023", true), new TargetStatusDto("daw", "DAW: REAPER (Mackie Control)", true)],
+        new DawStatusDto(true, "Midi", "XTM Surface", "XTM Feedback", true, null, true, DateTimeOffset.Now, true, ["REAPER"], "REAPER", null, true, "daw-mcu"),
+        [new ControlClientDto("OSC", "192.168.1.40:9001", DateTimeOffset.Now, DateTimeOffset.Now)],
+        ["OSC udp 0.0.0.0:9000"], 2, 1, "DAW (Mackie Control)", "Passthrough"));
     public Task SubscribeParametersAsync(bool on) => Record($"SubscribeParameters {on}");
     public Task SetParameterAsync(string address, double? number, string? text = null) => Record($"Set {address} {number?.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) ?? text}");
     public Task<MidiPortsDto> GetMidiPortsAsync() => Task.FromResult(new MidiPortsDto(["X-TOUCH"], ["X-TOUCH"]));

@@ -23,6 +23,11 @@ What works:
 - **Profiles** are JSON mappings with validation. Edits apply immediately, with no restart.
 - **Reconnects** happen automatically when the X-Touch is replugged or the console reboots.
 - **Desktop UI:** a live on-screen copy of the surface that also works as a virtual X-Touch, a profile editor, IoT device controls, the service log, MIDI trace and connection settings.
+- **Any DAW (REAPER, Cubase, Studio One, Live, Logic, Bitwig, FL Studio…):**
+  - The middleware poses as a Mackie Control surface on two virtual MIDI ports and drives the real X-Touch for the DAW.
+  - When a DAW opens, the surface switches to DAW mode automatically, and back when it closes.
+  - The **Connections** tab shows which DAW is connected.
+  - See [doc 15](../docs/xtouch-middleware/15-daw.md).
 - **IP controllers:** TouchOSC, Companion, Crestron, AMX, Q-SYS, Node-RED and others can drive everything over **OSC**, a **TCP text protocol** or **HTTP**, and receive live feedback. See [doc 13](../docs/xtouch-middleware/13-ip-control.md).
 - **IoT devices:** smart lights, plugs and Home Assistant devices can be switched and dimmed from the X-Touch (F7/F8 by default), any IP controller or the Devices tab. Presets cover Tasmota, Shelly, WLED and Home Assistant. See [doc 14](../docs/xtouch-middleware/14-iot.md).
 - **Bluetooth:** works today through Bluetooth MIDI adapters and Home Assistant, with no code changes. See [doc 12](../docs/xtouch-middleware/12-bluetooth.md) for the options and how native support would be added.
@@ -64,6 +69,14 @@ desktop. The UI starts the service automatically when it isn't already running
 (turn this off with `"AutoStartService": false` in the UI's `ui.json`). Run the
 script again after pulling updates; your settings and profiles are kept.
 `-SkipPublish` only recreates the shortcut.
+
+## Using it with a DAW
+
+1. Create two virtual MIDI ports named **`XTM Surface`** and **`XTM Feedback`**. On Windows use loopMIDI; on macOS the service creates them itself.
+2. In your DAW, add a **Mackie Control** surface with MIDI input `XTM Surface` and MIDI output `XTM Feedback`. Don't point it at the X-Touch's own port; the middleware owns that.
+3. Open the DAW. The **Connections** tab shows `Connected to <your DAW>`, and the X-Touch switches to DAW mode by itself.
+
+To try it without a DAW, add `--Targets:Daw:Simulator=true` to the demo command. Per-DAW menus and settings are in [doc 15](../docs/xtouch-middleware/15-daw.md).
 
 ## Running with an X-Touch and an X32
 
@@ -108,6 +121,8 @@ The service reads its settings in this order, later sources overriding earlier o
 | `Control:Tcp:Enabled` / `Port` / `Token` | `false` / `9100` / — | TCP text protocol control |
 | `Targets:Iot:Devices` | — | IoT devices ([doc 14](../docs/xtouch-middleware/14-iot.md)) |
 | `Targets:Iot:Mqtt:Host` | — | MQTT broker for MQTT devices |
+| `Targets:Daw:ToDawPort` / `FromDawPort` | `XTM Surface` / `XTM Feedback` | Virtual MIDI ports shared with the DAW ([doc 15](../docs/xtouch-middleware/15-daw.md)) |
+| `Targets:Daw:AutoSwitch` | `true` | Switch to DAW mode when a DAW connects, and back when it closes |
 
 Relative paths resolve next to the executable. Logs go to `logs/xtouch-YYYYMMDD.log`.
 
@@ -130,6 +145,7 @@ The format is documented in
 | `POST /api/surface/selftest` | Light every LED and sweep every fader |
 | `POST /api/control/...`, `GET/PUT /api/parameters/{address}`, `GET /api/events` | Control API for IP controllers, and a Server-Sent Events feedback stream ([doc 13](../docs/xtouch-middleware/13-ip-control.md)) |
 | `GET /api/iot/devices`, `GET /api/iot/presets` | IoT devices with live values, available presets |
+| `GET /api/connections`, `GET /api/daw` | Everything the service is connected to; DAW link details |
 | SignalR `/hub` | Live `Status`, `Surface`, `Logs` and `Trace` pushes; commands such as `MoveFader`, `PressButton`, `TurnEncoder`, `ShiftBank`, `SetLayer` and `SetTrace` |
 
 Contracts are in `src/XTouch.Contracts`.
@@ -143,6 +159,7 @@ Contracts are in `src/XTouch.Contracts`.
 | `XTouch.Core` | Control engine, profiles (model, compiler, store), value converters, loopback target |
 | `XTouch.Targets.X32` | OSC codec, X32 adapter, X32 emulator |
 | `XTouch.Targets.Iot` | IoT adapter: virtual, HTTP and MQTT devices, presets |
+| `XTouch.Targets.Daw` | DAW adapter (Mackie Control over virtual ports), DAW detection, DAW simulator |
 | `XTouch.Contracts` | DTOs shared by the service and the UI |
 | `XTouch.Service` | ASP.NET Core host: workers, SignalR hub, REST, OSC and TCP control servers, logging |
 | `XTouch.UI` | Avalonia desktop app |
@@ -188,6 +205,7 @@ troubleshooting.
 - IoT presets follow each vendor's published API but have only been tested against simulated devices.
 - Not supported yet:
   - native Bluetooth inside the service (OS and adapter routes work; see [doc 12](../docs/xtouch-middleware/12-bluetooth.md))
-  - HUI mode, the Xctl/Ethernet mode, and the X-Touch Extender
+  - HUI mode (needed for Pro Tools), the Xctl/Ethernet mode, and the X-Touch Extender
+- DAW mode has been tested against the built-in DAW simulator, not yet against real DAWs. On Windows the two virtual ports must be created once in loopMIDI.
   - a form-based mapping editor (profiles are edited as JSON with server-side validation)
   - a tray icon

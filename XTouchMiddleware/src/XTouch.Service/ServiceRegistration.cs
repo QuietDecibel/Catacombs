@@ -8,6 +8,7 @@ using XTouch.Service.Logging;
 using XTouch.Service.Workers;
 using XTouch.Surface;
 using XTouch.Surface.Transport;
+using XTouch.Targets.Daw;
 using XTouch.Targets.Iot;
 using XTouch.Targets.X32;
 
@@ -42,6 +43,7 @@ public static class ServiceRegistration
         // Targets
         services.AddX32Adapter(config.GetSection("Targets:X32"));
         services.AddIotAdapter(config.GetSection("Targets:Iot"));
+        services.AddDawAdapter(config.GetSection("Targets:Daw"));
         services.AddSingleton<ITargetRegistry, TargetRegistry>();
 
         // Engine
@@ -78,6 +80,7 @@ public static class ServiceRegistration
         services.AddSingleton<TargetsWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<TargetsWorker>());
         services.AddHostedService<ProfileWatcher>();
+        services.AddHostedService<DawProfileSwitcher>();
 
         // IP control interfaces (each is a no-op unless enabled under "Control")
         services.AddSingleton<OscControlServer>();

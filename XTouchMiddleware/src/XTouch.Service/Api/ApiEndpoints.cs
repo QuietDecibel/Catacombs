@@ -1,3 +1,4 @@
+using XTouch.Abstractions;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using XTouch.Contracts;
@@ -102,6 +103,28 @@ public static class ApiEndpoints
             d.Id, d.Name, d.Driver, d.Preset, d.Online, d.LastError,
             d.Parameters.Select(p => new IotParameterDto(p.Key, p.Name, p.Kind.ToString(), p.Value, p.Text)).ToList())));
 
+        api.MapGet("/daw", (XTouch.Targets.Daw.DawAdapter daw, IOptions<XTouch.Targets.Daw.DawOptions> o) => ToDto(daw.Status(), o.Value));
+
+        api.MapGet("/connections", (IMidiTransport surface, IOptions<XTouch.Surface.SurfaceOptions> surfaceOptions, ITargetRegistry targets,
+            XTouch.Targets.Daw.DawAdapter daw, IOptions<XTouch.Targets.Daw.DawOptions> dawOptions, XTouch.Targets.Iot.IotAdapter iot,
+            Control.OscControlServer osc, Control.TcpControlServer tcp, HubStateBroadcaster hub) =>
+        {
+            var inner = (surface as TracingTransport)?.Inner ?? surface;
+            var status = hub.Status;
+            var devices = iot.Devices();
+            static DateTimeOffset Utc(DateTime t) => new(DateTime.SpecifyKind(t, DateTimeKind.Utc));
+            return new ConnectionsDto(
+                new SurfaceConnectionDto(surfaceOptions.Value.Transport.ToString(), surface.IsConnected ? surface.Name : null, surface.IsConnected,
+                    surface.IsConnected ? null : (inner as DryWetMidiTransport)?.LastError),
+                targets.All.Select(t => new TargetStatusDto(t.Id, t.DisplayName, t.IsConnected)).ToList(),
+                ToDto(daw.Status(), dawOptions.Value),
+                [.. osc.Clients().Select(c => new ControlClientDto("OSC", c.Address, Utc(c.Since), Utc(c.LastSeen))),
+                 .. tcp.Clients().Select(c => new ControlClientDto("TCP", c.Address, Utc(c.Since), Utc(c.LastSeen)))],
+                status.ControlInterfaces,
+                devices.Count, devices.Count(d => d.Online),
+                status.ProfileName, status.Mode);
+        });
+
         api.MapGet("/iot/presets", () => XTouch.Targets.Iot.IotPresets.Names);
 
         api.MapPost("/surface/selftest", (EngineChannel engine) =>
@@ -110,6 +133,10 @@ public static class ApiEndpoints
             return Results.Accepted();
         });
     }
+
+    private static DawStatusDto ToDto(XTouch.Targets.Daw.DawStatus s, XTouch.Targets.Daw.DawOptions o) => new(
+        s.Enabled, s.Transport, s.ToDawPort, s.FromDawPort, s.PortsOpen, s.PortError, s.LinkActive, s.LastMessage, s.Handshake,
+        s.DetectedDaws, s.ActiveDaw, s.Hint, o.AutoSwitch, o.Profile);
 
     private static async Task<(ProfileDocument? Doc, List<string> Errors)> ReadProfile(HttpRequest req)
     {

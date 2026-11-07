@@ -55,7 +55,7 @@ public sealed class ServiceTests : IAsyncLifetime
     [Fact]
     public async Task Starts_connects_and_shows_console_names()
     {
-        await Until(async () => (await _http.GetFromJsonAsync<StatusDto>("/api/status"))!.Targets.All(t => t.Connected));
+        await Until(async () => (await _http.GetFromJsonAsync<StatusDto>("/api/status"))!.Targets.Where(t => t.Id != "daw").All(t => t.Connected));
         await Until(async () => (await SurfaceState()).Strips[0].Top.Trim() == "Kick");
         var status = await _http.GetFromJsonAsync<StatusDto>("/api/status");
         Assert.True(status!.SurfaceConnected);

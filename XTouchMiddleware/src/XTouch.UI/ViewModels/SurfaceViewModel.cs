@@ -40,6 +40,7 @@ public sealed partial class SurfaceViewModel : ObservableObject
     [ObservableProperty] private bool _showEncoderValues;
     [ObservableProperty] private bool _canBankLeft;
     [ObservableProperty] private bool _canBankRight;
+    [ObservableProperty] private bool _isDawMode;
 
     public SurfaceViewModel(IServiceClient client)
     {
@@ -73,10 +74,12 @@ public sealed partial class SurfaceViewModel : ObservableObject
         }
         foreach (var l in Layers) l.IsActive = l.Id == status.Layer;
         int first = status.BankOffset + 1, last = Math.Min(status.BankOffset + 8, status.ChannelCount);
-        BankText = status.ChannelCount == 0 ? "" : $"Channels {first}–{last} of {status.ChannelCount}";
+        BankText = status.IsDawMode ? "DAW mode: banks, names and assignments come from the DAW"
+            : status.ChannelCount == 0 ? "" : $"Channels {first}–{last} of {status.ChannelCount}";
+        IsDawMode = status.IsDawMode;
         ShowEncoderValues = status.ShowEncoderValues;
-        CanBankLeft = status.BankOffset > 0;
-        CanBankRight = status.BankOffset + 8 < status.ChannelCount;
+        CanBankLeft = status.IsDawMode || status.BankOffset > 0;
+        CanBankRight = status.IsDawMode || status.BankOffset + 8 < status.ChannelCount;
     }
 
     private async Task PressNote(int note)

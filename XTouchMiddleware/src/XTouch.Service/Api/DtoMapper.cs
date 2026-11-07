@@ -34,5 +34,5 @@ public static class DtoMapper
         targets.All.Select(t => new TargetStatusDto(t.Id, t.DisplayName, s.Targets.TryGetValue(t.Id, out var c) && c)).ToList(),
         s.ProfileId, s.ProfileName, s.BankOffset, s.ChannelCount, s.Layer,
         s.Layers.Select(l => new LayerDto(l.Id, l.Label)).ToList(),
-        s.ShowEncoderValues, traceEnabled, controlInterfaces);
+        s.ShowEncoderValues, traceEnabled, controlInterfaces, s.Mode);
 }
