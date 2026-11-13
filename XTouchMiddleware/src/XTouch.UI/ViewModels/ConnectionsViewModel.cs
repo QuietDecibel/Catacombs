@@ -29,6 +29,7 @@ public sealed partial class ConnectionsViewModel : ObservableObject
     /// <summary>Per-DAW setup steps for pointing the DAW's Mackie Control at the middleware ports.</summary>
     public IReadOnlyList<ConnectionRow> DawSetup { get; } =
     [
+        new("Your own DAW (Windows MIDI Services)", "With the DAW connection set to the X-Touch Middleware device, open the endpoint named \"X-Touch Middleware\" and speak Mackie Control on group 1 (MIDI 1.0 messages). Otherwise use the XTM Surface / XTM Feedback ports as below.", true),
         new("REAPER", "Preferences → Control/OSC/web → Add → Mackie Control Universal. MIDI input: XTM Surface, MIDI output: XTM Feedback.", true),
         new("Cubase / Nuendo", "Studio → Studio Setup → + → Mackie Control. MIDI Input: XTM Surface, MIDI Output: XTM Feedback.", true),
         new("Studio One", "Options → External Devices → Add → Mackie → Control. Receive From: XTM Surface, Send To: XTM Feedback.", true),
@@ -69,7 +70,9 @@ public sealed partial class ConnectionsViewModel : ObservableObject
         var d = c.Daw;
         DawLinked = d.LinkActive;
         DawTitle = d.LinkActive ? $"Connected to {d.ActiveDaw ?? "a DAW"}" : d.DetectedDaws.Count > 0 ? $"{string.Join(", ", d.DetectedDaws)} running, not linked" : "No DAW connected";
-        DawPorts = $"DAW Mackie Control input: {d.ToDawPort}   ·   output: {d.FromDawPort}   ·   ports {(d.PortsOpen ? "open" : "not found")}";
+        DawPorts = d.Transport == "WindowsMidiServices"
+            ? $"MIDI device for the DAW: {d.ToDawPort}   ·   {(d.PortsOpen ? "created (Windows MIDI Services)" : "not created")}"
+            : $"DAW Mackie Control input: {d.ToDawPort}   ·   output: {d.FromDawPort}   ·   ports {(d.PortsOpen ? "open" : "not found")}";
         DawDetail = !d.Enabled ? "DAW support is off" : string.Join("   ·   ", new[]
         {
             d.Transport == "Simulator" ? "simulated DAW" : null,

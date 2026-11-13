@@ -73,6 +73,7 @@ script again after pulling updates; your settings and profiles are kept.
 ## Using it with a DAW
 
 1. Create two virtual MIDI ports named **`XTM Surface`** and **`XTM Feedback`**. On Windows use loopMIDI; on macOS the service creates them itself.
+   - **Windows 11 with Windows MIDI Services:** the service can create these ports itself, or appear as its own MIDI device named **"X-Touch Middleware"**. This suits DAWs built on the Windows MIDI Services SDK. Install with `-DawConnection Device`; see [doc 15](../docs/xtouch-middleware/15-daw.md#156-the-x-touch-middleware-midi-device-windows-midi-services).
 2. In your DAW, add a **Mackie Control** surface with MIDI input `XTM Surface` and MIDI output `XTM Feedback`. Don't point it at the X-Touch's own port; the middleware owns that.
 3. Open the DAW. The **Connections** tab shows `Connected to <your DAW>`, and the X-Touch switches to DAW mode by itself.
 
@@ -123,6 +124,7 @@ The service reads its settings in this order, later sources overriding earlier o
 | `Targets:Iot:Mqtt:Host` | — | MQTT broker for MQTT devices |
 | `Targets:Daw:ToDawPort` / `FromDawPort` | `XTM Surface` / `XTM Feedback` | Virtual MIDI ports shared with the DAW ([doc 15](../docs/xtouch-middleware/15-daw.md)) |
 | `Targets:Daw:AutoSwitch` | `true` | Switch to DAW mode when a DAW connects, and back when it closes |
+| `Targets:Daw:Transport` | `Midi` | `Midi` = the two ports; `WindowsMidiServices` = the service's own "X-Touch Middleware" MIDI device |
 
 Relative paths resolve next to the executable. Logs go to `logs/xtouch-YYYYMMDD.log`.
 
@@ -159,7 +161,8 @@ Contracts are in `src/XTouch.Contracts`.
 | `XTouch.Core` | Control engine, profiles (model, compiler, store), value converters, loopback target |
 | `XTouch.Targets.X32` | OSC codec, X32 adapter, X32 emulator |
 | `XTouch.Targets.Iot` | IoT adapter: virtual, HTTP and MQTT devices, presets |
-| `XTouch.Targets.Daw` | DAW adapter (Mackie Control over virtual ports), DAW detection, DAW simulator |
+| `XTouch.Targets.Daw` | DAW adapter (Mackie Control over virtual ports), DAW detection, DAW simulator, UMP conversion |
+| `XTouch.Daw.WindowsMidiServices` | Windows-only plug-in: the "X-Touch Middleware" MIDI device and loopback ports via Windows MIDI Services. Built by the install script; not in the solution. |
 | `XTouch.Contracts` | DTOs shared by the service and the UI |
 | `XTouch.Service` | ASP.NET Core host: workers, SignalR hub, REST, OSC and TCP control servers, logging |
 | `XTouch.UI` | Avalonia desktop app |

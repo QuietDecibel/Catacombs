@@ -17,7 +17,18 @@ Because the middleware owns the X-Touch, you also get:
 - automatic reconnects;
 - a clear view of which DAW is connected.
 
-## 15.1 One-time setup
+## 15.1 Two ways to connect a DAW
+
+| Connection | What the DAW sees | Use it when |
+|------------|-------------------|-------------|
+| **Ports** (default) | Two MIDI ports, `XTM Surface` and `XTM Feedback` | Most DAWs (REAPER, Cubase, Live, …). |
+| **Device** (Windows MIDI Services) | One MIDI device named **`X-Touch Middleware`**, created by the service while it runs | Your DAW uses the Windows MIDI Services SDK, or you want a single named device and no loopMIDI. |
+
+**Device** needs Windows 11 with Windows MIDI Services and the middleware's Windows plug-in (§15.7). The ports
+can also be created without loopMIDI when the plug-in is installed: the service then creates `XTM Surface` and
+`XTM Feedback` itself as Windows MIDI Services loopbacks.
+
+## 15.1a One-time setup for Ports
 
 **1. Create two virtual MIDI ports**
 
@@ -127,9 +138,51 @@ Notes:
 - **Meters.** These fall when the DAW stops sending, as on real hardware.
 - **Fader touch.** The touch rule still applies: a DAW echo never moves a fader under your hand.
 
-## 15.6 Limitations
+## 15.6 The "X-Touch Middleware" MIDI device (Windows MIDI Services)
+
+With **Device**, the service hosts its own MIDI device through Windows MIDI Services:
+- **Name:** `X-Touch Middleware` (`Targets:Daw:DeviceName`).
+- **Lifetime:** exists only while the service runs.
+- **Visibility:** apps using the Windows MIDI Services SDK see it as a UMP endpoint. Older WinMM / WinRT MIDI 1.0 apps can use it as a MIDI 1.0 port.
+
+**What your DAW does:**
+1. Open the endpoint named `X-Touch Middleware`. The middleware notices the moment the DAW opens it, so the Connections tab shows the DAW as connected before any MIDI flows.
+2. Send and receive **Mackie Control** on **group 1** as MIDI 1.0 messages. The tables are in [doc 03](03-xtouch-protocol-reference.md):
+   - **Input** (from the X-Touch): faders are pitch bend, buttons are note-on, encoders are relative CCs.
+   - **Feedback** (to the X-Touch): faders, LEDs, LCD SysEx, meters, rings.
+3. MIDI 2.0 channel-voice messages are also accepted and converted to MIDI 1.0. SysEx uses the standard 7-bit SysEx packets.
+
+When the DAW closes the endpoint, the link ends and the surface switches back to your previous profile.
+
+## 15.7 Installing the Windows MIDI Services plug-in
+
+The plug-in (`XTouch.Daw.WindowsMidiServices.dll`) is built by the install script when it finds the SDK package
+`Windows.Devices.Midi2`:
+- **In your NuGet cache:** any app built with the SDK, including your own DAW, has already put it there.
+- **Or in `XTouchMiddleware\packages\`:** download `Windows.Devices.Midi2.<version>.nupkg` from the Windows MIDI Services releases (<https://aka.ms/midireleases>) into this folder.
+
+Then:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\Install-DesktopShortcut.ps1 -DawConnection Device
+```
+
+`-DawConnection Device` sets `Targets:Daw:Transport` to `WindowsMidiServices` in the service's
+`appsettings.Local.json`, and `-DawConnection Ports` sets it back. Pick a specific SDK version with
+`-MidiSdkVersion 0.99.98-preview.14`.
+
+If the device can't be created, the Connections tab says why. Typical causes:
+- Windows MIDI Services isn't running.
+- The PC is set to the legacy MIDI mode.
+- The plug-in is missing.
+
+## 15.8 Limitations
 
 - Main unit only. X-Touch Extender (second set of 8 strips) and HUI (Pro Tools) are not supported yet.
 - Only one DAW at a time; the DAWs share the same pair of ports.
 - DAW recognition by process name covers the common DAWs. Others still work and show "a DAW"; add them with `KnownDaws` for a name.
+- The Windows MIDI Services device has not been run on Windows yet.
+  - It was checked against the SDK's published API definitions.
+  - Its UMP conversion is unit-tested.
+  - Try it with your DAW and the MIDI trace before relying on it.
 - Not yet tested against real DAWs. The protocol is exercised against the built-in simulator and unit tests. Check each DAW you use with the MIDI trace on the Diagnostics tab.

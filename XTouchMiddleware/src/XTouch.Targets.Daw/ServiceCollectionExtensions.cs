@@ -11,8 +11,12 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddDawAdapter(this IServiceCollection services, IConfiguration section)
     {
         services.Configure<DawOptions>(section);
-        services.AddSingleton(sp => new DawAdapter(
-            sp.GetRequiredService<IOptions<DawOptions>>(), sp.GetRequiredService<ILogger<DawAdapter>>(), sp.GetRequiredService<ILoggerFactory>()));
+        services.AddSingleton(sp =>
+        {
+            var loggers = sp.GetRequiredService<ILoggerFactory>();
+            return new DawAdapter(sp.GetRequiredService<IOptions<DawOptions>>(), sp.GetRequiredService<ILogger<DawAdapter>>(), loggers,
+                platform: Platform.DawPlatform.Load(loggers));
+        });
         services.AddSingleton<ITargetAdapter>(sp => sp.GetRequiredService<DawAdapter>());
         return services;
     }

@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Windows-only plug-in: lets the service host its own MIDI device ("X-Touch Middleware") and create MIDI 1.0
+    loopback ports through Windows MIDI Services. Built by scripts/Install-DesktopShortcut.ps1 and published next to
+    XTouch.Service.exe, where the service loads it at startup. Not part of XTouchMiddleware.slnx because it needs the
+    Windows MIDI Services SDK package (Windows.Devices.Midi2), which Microsoft ships with its GitHub releases rather
+    than on nuget.org. The build finds it in your NuGet cache (any app that used the SDK put it there) or in
+    XTouchMiddleware/packages/.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <WindowsSDKPackageVersion>10.0.26100.57</WindowsSDKPackageVersion>
+    <Platforms>x64;ARM64</Platforms>
+    <AssemblyName>XTouch.Daw.WindowsMidiServices</AssemblyName>
+    <RootNamespace>XTouch.Daw.WindowsMidiServices</RootNamespace>
+    <!-- Override on the command line: -p:MidiSdkVersion=0.99.98-preview.14 -->
+    <MidiSdkVersion Condition="'$(MidiSdkVersion)' == ''">0.99.97-preview.14</MidiSdkVersion>
+    <!-- Code generated from the SDK metadata must not fail the build on warnings. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RestoreAdditionalProjectSources>$(MSBuildThisFileDirectory)..\..\packages</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <CSWinRTInputs>Windows.Devices.Midi2</CSWinRTInputs>
+    <CsWinRTIncludes>Windows.Devices.Midi2</CsWinRTIncludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.2.0" />
+    <PackageReference Include="Windows.Devices.Midi2" Version="$(MidiSdkVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Provided by the service at runtime; do not copy a second set of these assemblies. -->
+    <ProjectReference Include="..\XTouch.Targets.Daw\XTouch.Targets.Daw.csproj" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+</Project>
