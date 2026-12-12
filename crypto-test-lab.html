@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Test Lab — Defensive Cryptography Testing</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#2d3643;
+    --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --accent2:#1f6feb;
+    --crit:#f85149; --high:#ff7b35; --med:#d29922; --low:#58a6ff; --ok:#3fb950;
+    --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5}
+  .app{display:flex;min-height:100vh}
+  /* Sidebar */
+  .sidebar{width:260px;background:var(--panel);border-right:1px solid var(--border);padding:18px 0;position:sticky;top:0;height:100vh;overflow-y:auto;flex-shrink:0}
+  .brand{padding:0 20px 16px;border-bottom:1px solid var(--border);margin-bottom:12px}
+  .brand h1{font-size:16px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .brand p{margin:0;font-size:11px;color:var(--muted)}
+  .navlink{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--muted);cursor:pointer;border-left:3px solid transparent;font-size:13px}
+  .navlink:hover{background:var(--panel2);color:var(--text)}
+  .navlink.active{background:var(--panel2);color:var(--accent);border-left-color:var(--accent)}
+  .navlink .ic{width:18px;text-align:center;font-size:15px}
+  .navsection{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#596575;padding:14px 20px 6px}
+  /* Main */
+  .main{flex:1;padding:28px 36px;max-width:1100px}
+  .view{display:none}
+  .view.active{display:block}
+  h2.title{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px;font-size:13px;max-width:720px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:18px}
+  label.fld{display:block;font-size:12px;color:var(--muted);margin:0 0 6px;font-weight:600}
+  textarea,input[type=text],select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-family:var(--mono);font-size:13px;padding:10px 12px;resize:vertical}
+  textarea{min-height:120px}
+  textarea:focus,input:focus,select:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  .row>div{flex:1;min-width:140px}
+  button.btn{background:var(--accent2);color:#fff;border:none;border-radius:7px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;margin-top:12px}
+  button.btn:hover{background:#2d7dff}
+  button.btn.sec{background:transparent;border:1px solid var(--border);color:var(--text)}
+  button.btn.sec:hover{border-color:var(--accent);color:var(--accent)}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap}
+  /* Findings */
+  .finding{border:1px solid var(--border);border-left-width:4px;border-radius:7px;padding:12px 14px;margin:10px 0;background:var(--panel2)}
+  .finding .fh{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .badge{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 8px;border-radius:5px;color:#0d1117}
+  .b-crit{background:var(--crit)} .b-high{background:var(--high)} .b-med{background:var(--med)} .b-low{background:var(--low)} .b-ok{background:var(--ok)}
+  .f-crit{border-left-color:var(--crit)} .f-high{border-left-color:var(--high)} .f-med{border-left-color:var(--med)} .f-low{border-left-color:var(--low)} .f-ok{border-left-color:var(--ok)}
+  .finding .ft{font-weight:600;font-size:14px}
+  .finding .fd{color:var(--muted);font-size:13px;margin-top:3px}
+  .finding .fx{margin-top:7px;font-size:12px;background:var(--bg);border-radius:5px;padding:7px 10px;border:1px solid var(--border)}
+  .finding .fx b{color:var(--ok)}
+  .finding code{font-family:var(--mono);background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px;color:var(--accent)}
+  .empty{color:var(--muted);text-align:center;padding:30px;font-style:italic}
+  .hint{font-size:11px;color:#596575;margin-top:6px}
+  /* block map */
+  .blockmap{display:flex;flex-wrap:wrap;gap:3px;margin-top:12px}
+  .blk{width:34px;height:34px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:9px;font-family:var(--mono);color:#0d1117;font-weight:700}
+  table.ref{width:100%;border-collapse:collapse;font-size:13px}
+  table.ref th,table.ref td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+  table.ref th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  table.ref td code{font-family:var(--mono);color:var(--accent);font-size:12px}
+  .pill{display:inline-block;font-size:11px;padding:2px 9px;border-radius:12px;margin:2px 4px 2px 0}
+  .pill.good{background:rgba(63,185,80,.15);color:var(--ok);border:1px solid rgba(63,185,80,.4)}
+  .pill.bad{background:rgba(248,81,73,.15);color:var(--crit);border:1px solid rgba(248,81,73,.4)}
+  .metric{display:inline-block;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 16px;margin:6px 10px 6px 0;text-align:center}
+  .metric .v{font-size:20px;font-weight:700;font-family:var(--mono)}
+  .metric .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .checkitem{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .checkitem input{margin-top:3px;flex-shrink:0}
+  .banner{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.3);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--muted);margin-bottom:20px;display:flex;gap:10px}
+  .banner b{color:var(--text)}
+  a.link{color:var(--accent);text-decoration:none}
+  .foot{color:#596575;font-size:11px;margin-top:30px;border-top:1px solid var(--border);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">
+      <h1><span class="dot"></span>Crypto Test Lab</h1>
+      <p>Offline defensive testing · no data leaves this page</p>
+    </div>
+    <div class="navsection">Analyzers</div>
+    <div class="navlink active" data-view="scanner"><span class="ic">🔍</span>Code &amp; Config Scanner</div>
+    <div class="navlink" data-view="jwt"><span class="ic">🪪</span>JWT / Token Analyzer</div>
+    <div class="navlink" data-view="hash"><span class="ic">#️⃣</span>Password Hash Auditor</div>
+    <div class="navlink" data-view="cipher"><span class="ic">🧱</span>Ciphertext / ECB &amp; Nonce</div>
+    <div class="navlink" data-view="entropy"><span class="ic">🎲</span>Randomness / Entropy</div>
+    <div class="navlink" data-view="tls"><span class="ic">🔒</span>TLS / Cipher Suite</div>
+    <div class="navsection">Reference</div>
+    <div class="navlink" data-view="picker"><span class="ic">🧭</span>Primitive Advisor</div>
+    <div class="navlink" data-view="report"><span class="ic">📄</span>Findings &amp; Report</div>
+  </nav>
+
+  <main class="main">
+    <div class="banner"><span>🛡️</span><div><b>Authorized use only.</b> Test systems you own or are explicitly permitted to assess. All analysis runs locally in your browser via the Web Crypto API — nothing you paste is uploaded or logged. Confirmed findings are collected under <b>Findings &amp; Report</b>.</div></div>
+
+    <!-- SCANNER -->
+    <section class="view active" id="scanner">
+      <h2 class="title">Code &amp; Config Scanner</h2>
+      <p class="sub">Paste source, config, or environment files. Flags weak primitives, insecure modes, hardcoded secrets, and non-crypto randomness (handbook §3.1–3.7).</p>
+      <div class="card">
+        <label class="fld">Source / config to scan</label>
+        <textarea id="scanIn" placeholder="Paste code or config here, e.g.&#10;cipher = AES.new(key, AES.MODE_ECB)&#10;token = md5(password)&#10;API_KEY = &quot;sk_live_abc123...&quot;&#10;sessionId = Math.random()"></textarea>
+        <div class="btnrow"><button class="btn" onclick="runScan()">Scan</button><button class="btn sec" onclick="loadScanSample()">Load sample</button></div>
+      </div>
+      <div id="scanOut"></div>
+    </section>
+
+    <!-- JWT -->
+    <section class="view" id="jwt">
+      <h2 class="title">JWT / Token Analyzer</h2>
+      <p class="sub">Decodes a JWT and checks for <code>alg:none</code>, algorithm-confusion risk, missing expiry/audience/issuer, and sensitive data in the payload. Optionally tests the signature against a built-in weak-secret list using real HMAC-SHA256 (handbook §3.9).</p>
+      <div class="card">
+        <label class="fld">JWT (header.payload.signature)</label>
+        <textarea id="jwtIn" style="min-height:90px" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ..."></textarea>
+        <div class="row">
+          <div><label class="fld">Weak-secret check <span class="hint">(HS* only, tests ~40 common secrets locally)</span></label>
+            <select id="jwtWeak"><option value="yes">Enabled</option><option value="no">Disabled</option></select></div>
+        </div>
+        <div class="btnrow"><button class="btn" onclick="runJwt()">Analyze</button><button class="btn sec" onclick="loadJwtSample()">Load sample</button></div>
+      </div>
+      <div id="jwtOut"></div>
+    </section>
+
+    <!-- HASH -->
+    <section class="view" id="hash">
+      <h2 class="title">Password Hash Auditor</h2>
+      <p class="sub">Identifies a hash/PHC string and rates its resistance to offline cracking. Flags fast hashes, missing salts, and weak work factors (handbook §3.5).</p>
+      <div class="card">
+        <label class="fld">Hash or PHC string (one per line)</label>
+        <textarea id="hashIn" placeholder="5f4dcc3b5aa765d61d8327deb882cf99&#10;$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW&#10;$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG"></textarea>
+        <div class="btnrow"><button class="btn" onclick="runHash()">Audit</button><button class="btn sec" onclick="loadHashSample()">Load samples</button></div>
+      </div>
+      <div id="hashOut"></div>
+    </section>
+
+    <!-- CIPHER -->
+    <section class="view" id="cipher">
+      <h2 class="title">Ciphertext / ECB &amp; Nonce Analyzer</h2>
+      <p class="sub">Detects ECB mode (repeated ciphertext blocks) and IV/nonce reuse across messages — both catastrophic (handbook §3.2–3.3). Paste hex or base64 ciphertext, one message per line.</p>
+      <div class="card">
+        <div class="row">
+          <div><label class="fld">Encoding</label><select id="ctEnc"><option value="hex">Hex</option><option value="b64">Base64</option></select></div>
+          <div><label class="fld">Block size (bytes)</label><select id="ctBlk"><option value="16">16 (AES)</option><option value="8">8 (DES/3DES)</option></select></div>
+          <div><label class="fld">IV/nonce length (0 = none)</label><input type="text" id="ctIv" value="0" placeholder="e.g. 16 or 12"></div>
+        </div>
+        <label class="fld" style="margin-top:12px">Ciphertext (one message per line)</label>
+        <textarea id="ctIn" placeholder="Paste hex or base64 ciphertext, one per line"></textarea>
+        <div class="btnrow"><button class="btn" onclick="runCipher()">Analyze</button><button class="btn sec" onclick="loadCipherSample()">Load sample (ECB)</button></div>
+      </div>
+      <div id="ctOut"></div>
+    </section>
+
+    <!-- ENTROPY -->
+    <section class="view" id="entropy">
+      <h2 class="title">Randomness / Entropy Tester</h2>
+      <p class="sub">Measures Shannon entropy, detects sequential or timestamp-derived values, duplicate collisions, and compares your samples against freshly generated CSPRNG output of equal length (handbook §3.6).</p>
+      <div class="card">
+        <label class="fld">Tokens / IDs / nonces (one per line)</label>
+        <textarea id="entIn" placeholder="Paste session IDs, tokens, or nonces — one per line.&#10;More samples = better analysis."></textarea>
+        <div class="btnrow"><button class="btn" onclick="runEntropy()">Analyze</button><button class="btn sec" onclick="loadEntSample()">Load weak sample</button></div>
+      </div>
+      <div id="entOut"></div>
+    </section>
+
+    <!-- TLS -->
+    <section class="view" id="tls">
+      <h2 class="title">TLS / Cipher Suite Analyzer</h2>
+      <p class="sub">Paste the cipher suites an endpoint offers (from <code>testssl.sh</code>, <code>sslscan</code>, or <code>nmap --script ssl-enum-ciphers</code>) to flag weak ones, then walk the transport hardening checklist (handbook §3.8).</p>
+      <div class="card">
+        <label class="fld">Cipher suites (one per line, IANA or OpenSSL names)</label>
+        <textarea id="tlsIn" style="min-height:100px" placeholder="TLS_RSA_WITH_RC4_128_SHA&#10;TLS_AES_256_GCM_SHA384&#10;ECDHE-RSA-AES128-SHA&#10;TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA"></textarea>
+        <div class="btnrow"><button class="btn" onclick="runTls()">Analyze suites</button><button class="btn sec" onclick="loadTlsSample()">Load sample</button></div>
+      </div>
+      <div id="tlsOut"></div>
+      <div class="card">
+        <label class="fld" style="margin-bottom:10px">Transport hardening checklist</label>
+        <div id="tlsCheck"></div>
+      </div>
+    </section>
+
+    <!-- PICKER -->
+    <section class="view" id="picker">
+      <h2 class="title">Primitive Advisor</h2>
+      <p class="sub">What are you trying to do? Pick a goal for a vetted recommendation and the footguns to avoid.</p>
+      <div class="card">
+        <label class="fld">I need to…</label>
+        <select id="pickGoal" onchange="runPick()">
+          <option value="">— choose a goal —</option>
+          <option value="enc">Encrypt data (confidentiality + integrity)</option>
+          <option value="pw">Store user passwords</option>
+          <option value="hash">Hash / fingerprint data</option>
+          <option value="rand">Generate tokens / IDs / keys</option>
+          <option value="sign">Sign &amp; verify messages</option>
+          <option value="kex">Exchange a key / agree a shared secret</option>
+          <option value="kdf">Derive a key from a password or secret</option>
+          <option value="transport">Protect data in transit</option>
+        </select>
+      </div>
+      <div id="pickOut"></div>
+      <div class="card">
+        <label class="fld" style="margin-bottom:10px">Standardize on a vetted library (don't hand-roll)</label>
+        <p style="margin:0 0 6px;font-size:13px">
+          <span class="pill good">libsodium / NaCl</span>
+          <span class="pill good">Python <code>cryptography</code></span>
+          <span class="pill good">Google Tink</span>
+          <span class="pill good">Go <code>crypto/*</code></span>
+          <span class="pill good">Web Crypto API</span>
+        </p>
+        <p style="margin:6px 0 0;font-size:12px;color:var(--muted)">The best fix for most findings is "stop hand-rolling; use a vetted library correctly."</p>
+      </div>
+    </section>
+
+    <!-- REPORT -->
+    <section class="view" id="report">
+      <h2 class="title">Findings &amp; Report</h2>
+      <p class="sub">Everything flagged across the analyzers in this session, ready to export as a Markdown report matching the handbook's §7 template.</p>
+      <div class="card">
+        <div id="repSummary"></div>
+        <div class="btnrow"><button class="btn" onclick="exportReport()">⬇ Export Markdown report</button><button class="btn sec" onclick="clearFindings()">Clear findings</button></div>
+      </div>
+      <div id="repList"></div>
+    </section>
+
+    <div class="foot">Crypto Test Lab · fully client-side (Web Crypto API) · companion to <code>crypto-security-testing-handbook.md</code> · use only on systems you own or are authorized to test.</div>
+  </main>
+</div>
+
+<script>
+"use strict";
+const enc = new TextEncoder();
+const $ = id => document.getElementById(id);
+
+/* ---------- navigation ---------- */
+document.querySelectorAll('.navlink').forEach(n=>{
+  n.onclick=()=>{
+    document.querySelectorAll('.navlink').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    n.classList.add('active');
+    $(n.dataset.view).classList.add('active');
+    if(n.dataset.view==='report') renderReport();
+  };
+});
+
+/* ---------- findings store ---------- */
+const FINDINGS = [];
+function addFinding(f){ // {module,sev,title,desc,fix,loc}
+  FINDINGS.push(Object.assign({ts:Date.now()},f));
+}
+const SEV_ORDER = {crit:0,high:1,med:2,low:3,ok:4};
+const SEV_LABEL = {crit:'Critical',high:'High',med:'Medium',low:'Low',ok:'OK'};
+
+function findingHTML(sev,title,desc,fix,extra){
+  return `<div class="finding f-${sev}">
+    <div class="fh"><span class="badge b-${sev}">${SEV_LABEL[sev]}</span><span class="ft">${title}</span></div>
+    ${desc?`<div class="fd">${desc}</div>`:''}
+    ${extra||''}
+    ${fix?`<div class="fx"><b>Fix:</b> ${fix}</div>`:''}
+  </div>`;
+}
+function empty(msg){return `<div class="empty">${msg}</div>`;}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ================= 1. CODE/CONFIG SCANNER ================= */
+const SCAN_RULES = [
+  {re:/\bMD5\b|\bmd5\s*\(|hashlib\.md5|MessageDigest\.getInstance\(\s*["']MD5/i, sev:'crit', title:'MD5 in use', desc:'MD5 is cryptographically broken (collisions are trivial).', fix:'Use SHA-256+ for integrity; for passwords use Argon2id/bcrypt.'},
+  {re:/\bSHA-?1\b|sha1\s*\(|hashlib\.sha1|["']SHA-?1["']/i, sev:'high', title:'SHA-1 in use', desc:'SHA-1 is broken for collision resistance.', fix:'Migrate to SHA-256 or SHA-3.'},
+  {re:/\b3?DES\b|DES\.new|["']DESede|TripleDES/i, sev:'high', title:'DES / 3DES cipher', desc:'DES/3DES are obsolete (small block, weak key).', fix:'Use AES-256-GCM or ChaCha20-Poly1305.'},
+  {re:/\bRC4\b|ARCFOUR/i, sev:'crit', title:'RC4 stream cipher', desc:'RC4 has exploitable keystream biases.', fix:'Use an AEAD cipher (AES-GCM / ChaCha20-Poly1305).'},
+  {re:/MODE_ECB|["']ECB["']|AES\/ECB|ECB_MODE|\.ECB\b/i, sev:'crit', title:'ECB block mode', desc:'ECB leaks plaintext structure — identical blocks map to identical ciphertext.', fix:'Use an authenticated mode (GCM). Never ECB.'},
+  {re:/MODE_CBC|["']CBC["']|AES\/CBC/i, sev:'med', title:'CBC mode (unauthenticated)', desc:'CBC without a MAC is vulnerable to padding-oracle and bit-flipping attacks.', fix:'Prefer AEAD (GCM); if CBC is required, add Encrypt-then-MAC and random IVs.'},
+  {re:/Math\.random\s*\(|\brandom\.random\s*\(|\brand\s*\(\)|srand\s*\(|mt_rand|Random\(\)\.next/i, sev:'high', title:'Non-cryptographic RNG', desc:'General-purpose PRNGs are predictable and unsafe for security values.', fix:'Use a CSPRNG: crypto.getRandomValues, secrets (Py), crypto/rand (Go), SecureRandom.'},
+  {re:/RSA.{0,30}(512|1024)\b|key_?size\s*=\s*(512|1024)\b|\b1024-bit/i, sev:'high', title:'Weak RSA key size', desc:'RSA keys under 2048 bits are too weak.', fix:'Use RSA ≥3072 bits, or switch to ECC (P-256 / Ed25519).'},
+  {re:/(?:password|passwd|pwd|secret|api[_-]?key|apikey|token|private[_-]?key|access[_-]?key)\s*[:=]\s*["'][^"'\s]{6,}["']/i, sev:'crit', title:'Hardcoded secret', desc:'A credential appears to be embedded in source/config.', fix:'Move to a secret manager / env var injected at runtime; rotate the exposed value; scrub from git history.'},
+  {re:/-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----/i, sev:'crit', title:'Embedded private key', desc:'A private key block is present in the scanned content.', fix:'Remove from the repo, rotate the key, store in an HSM/secret manager.'},
+  {re:/verify\s*=\s*False|rejectUnauthorized\s*:\s*false|CURLOPT_SSL_VERIFY(PEER|HOST)\s*,\s*(0|false)|InsecureSkipVerify\s*:\s*true|ssl\._create_unverified/i, sev:'crit', title:'TLS verification disabled', desc:'Certificate validation is turned off — enables trivial MITM.', fix:'Enable full certificate + hostname verification everywhere, including internal calls.'},
+  {re:/PBKDF2.{0,40}(iterations?\s*[:=]\s*(\d{1,4})\b)/i, sev:'med', title:'Low PBKDF2 iteration count', desc:'A low iteration count weakens password-based key derivation.', fix:'Use ≥600k iterations for PBKDF2-HMAC-SHA256, or prefer Argon2id/scrypt.'},
+  {re:/\balg\b.{0,10}none|"none"\s*:\s*|setAlgorithm\(\s*["']none/i, sev:'crit', title:'JWT alg "none" reference', desc:'Accepting the "none" algorithm bypasses signature verification.', fix:'Pin the expected algorithm server-side; reject "none".'},
+  {re:/==\s*(hmac|mac|signature|token|digest)|(hmac|mac|signature|digest)\s*==|\.equals\(\s*(mac|hmac|sig)/i, sev:'low', title:'Possible non-constant-time compare', desc:'Comparing secrets/MACs with == may leak via timing.', fix:'Use constant-time compare: hmac.compare_digest / crypto.timingSafeEqual / subtle.ConstantTimeCompare.'},
+];
+function runScan(){
+  const txt = $('scanIn').value;
+  const out = $('scanOut');
+  if(!txt.trim()){out.innerHTML=empty('Paste some code or config to scan.');return;}
+  const lines = txt.split(/\r?\n/);
+  let hits=[];
+  lines.forEach((line,i)=>{
+    SCAN_RULES.forEach(r=>{
+      if(r.re.test(line)) hits.push({r,line:i+1,snip:line.trim().slice(0,120)});
+    });
+  });
+  if(!hits.length){out.innerHTML=findingHTML('ok','No obvious crypto weaknesses matched','The pattern scan found nothing. This is a heuristic — still do a manual review of key management and protocol logic.','');return;}
+  hits.sort((a,b)=>SEV_ORDER[a.r.sev]-SEV_ORDER[b.r.sev]);
+  out.innerHTML = `<div class="card"><b>${hits.length}</b> potential issue(s) found.</div>` + hits.map(h=>{
+    addFinding({module:'Code/Config Scan',sev:h.r.sev,title:h.r.title,desc:h.r.desc,fix:h.r.fix,loc:`line ${h.line}`});
+    return findingHTML(h.r.sev,`${h.r.title} <span style="color:var(--muted);font-weight:400">· line ${h.line}</span>`,h.r.desc,h.r.fix,`<div class="fx" style="font-family:var(--mono)">${esc(h.snip)}</div>`);
+  }).join('');
+}
+function loadScanSample(){$('scanIn').value=`# payment service config\ncipher = AES.new(key, AES.MODE_ECB)\nsession_token = str(random.random())\npwd_hash = hashlib.md5(password.encode()).hexdigest()\nDB_PASSWORD = "SuperSecret123!"\nrequests.get(url, verify=False)\njwt.decode(tok, options={"verify_signature": False})\nmac_ok = received_mac == computed_mac`;}
+
+/* ================= 2. JWT ANALYZER ================= */
+function b64urlToStr(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';try{return decodeURIComponent(escape(atob(s)));}catch(e){try{return atob(s);}catch(e2){return null;}}}
+function b64urlToBytes(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+function bytesToB64url(u){let bin='';u.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+const WEAK_SECRETS=['secret','password','123456','changeme','jwt','key','admin','test','secretkey','your-256-bit-secret','supersecret','password123','qwerty','default','mysecret','token','jwtsecret','shhhh','letmein','root','example','dev','development','s3cr3t','p@ssw0rd','abc123','secret123','my-secret','topsecret','private','auth','signingkey','hmac','salt','pass','1234567890','00000000','aaaaaaaa','secretpassword','thisisasecret','keyboardcat'];
+async function hmacSha256Bytes(keyStr,msg){const k=await crypto.subtle.importKey('raw',enc.encode(keyStr),{name:'HMAC',hash:'SHA-256'},false,['sign']);return new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(msg)));}
+async function runJwt(){
+  const raw=$('jwtIn').value.trim();const out=$('jwtOut');
+  if(!raw){out.innerHTML=empty('Paste a JWT to analyze.');return;}
+  const parts=raw.split('.');
+  if(parts.length!==3){out.innerHTML=findingHTML('med','Not a standard 3-part JWT','Expected header.payload.signature. This may be an encrypted (JWE) or non-JWT token.','');return;}
+  let header,payload;
+  try{header=JSON.parse(b64urlToStr(parts[0]));}catch(e){out.innerHTML=findingHTML('med','Could not parse header','Header is not valid base64url JSON.','');return;}
+  try{payload=JSON.parse(b64urlToStr(parts[1]));}catch(e){payload={};}
+  let html=`<div class="card"><label class="fld">Decoded header</label><div class="fx" style="font-family:var(--mono);white-space:pre-wrap">${esc(JSON.stringify(header,null,2))}</div><label class="fld" style="margin-top:12px">Decoded payload</label><div class="fx" style="font-family:var(--mono);white-space:pre-wrap">${esc(JSON.stringify(payload,null,2))}</div></div>`;
+  const fset=[];
+  const alg=(header.alg||'').toString();
+  if(/^none$/i.test(alg)) fset.push(['crit','Algorithm is "none"','The token declares no signature algorithm — anyone can forge tokens.','Pin an explicit allow-list of algorithms server-side and reject "none".']);
+  else if(/^HS/i.test(alg)) fset.push(['med',`Symmetric algorithm (${esc(alg)})`,'HMAC-based. If the server also accepts RS/ES and uses the public key as the HMAC key, it is vulnerable to algorithm-confusion forgery.','Pin the exact expected algorithm; never let the token header choose RS↔HS.']);
+  else if(/^(RS|ES|PS)/i.test(alg)) fset.push(['low',`Asymmetric algorithm (${esc(alg)})`,'Good choice, but verify the server pins this algorithm and does not fall back to HS* with the public key.','Hard-code the expected algorithm during verification.']);
+  const now=Math.floor(Date.now()/1000);
+  if(!('exp'in payload)) fset.push(['high','No expiry (exp) claim','Token never expires — a leaked token is valid forever.','Add a short exp (minutes–hours) plus refresh tokens.']);
+  else{const life=payload.exp-(payload.iat||now);if(payload.exp<now)fset.push(['low','Token is expired','exp is in the past (fine if you are testing an old capture).','']);else if(life>86400)fset.push(['med','Very long token lifetime',`~${Math.round(life/3600)}h. Long-lived bearer tokens widen the blast radius if leaked.`,'Shorten lifetime; use refresh tokens for longevity.']);}
+  if(!('aud'in payload)) fset.push(['low','No audience (aud) claim','Without aud, a token minted for one service may be replayed at another.','Set and verify aud per service.']);
+  if(!('iss'in payload)) fset.push(['low','No issuer (iss) claim','Without iss, tokens from different issuers are harder to distinguish.','Set and verify iss.']);
+  const SENS=/pass(word|wd)?|ssn|social|credit|card|cvv|secret|private|pin\b/i;
+  const sens=Object.keys(payload).filter(k=>SENS.test(k));
+  if(sens.length) fset.push(['high','Sensitive data in payload',`JWT payloads are only base64 — not encrypted. Exposed claim(s): <code>${sens.map(esc).join('</code>, <code>')}</code>.`,'Never put secrets/PII in a JWT payload; keep it to identifiers, or use JWE.']);
+  // weak secret test
+  if(/^HS/i.test(alg) && $('jwtWeak').value==='yes'){
+    const signingInput=parts[0]+'.'+parts[1];
+    let cracked=null;
+    for(const s of WEAK_SECRETS){try{const sig=await hmacSha256Bytes(s,signingInput);if(bytesToB64url(sig)===parts[2]){cracked=s;break;}}catch(e){}}
+    if(cracked) fset.push(['crit','Signing secret is weak',`The HMAC signature validates against a common secret from the built-in list. Anyone can forge arbitrary tokens.`,'Replace with a long (≥32-byte) random secret from a CSPRNG, stored in a secret manager; rotate immediately.']);
+    else fset.push(['ok','Signing secret not in common-secret list','The ~40-entry built-in list did not match. This is NOT proof of strength — run a full dictionary/brute-force audit offline against a captured token.','']);
+  }
+  fset.sort((a,b)=>SEV_ORDER[a[0]]-SEV_ORDER[b[0]]);
+  fset.forEach(f=>{if(f[0]!=='ok')addFinding({module:'JWT',sev:f[0],title:f[1].replace(/<[^>]+>/g,''),desc:f[2].replace(/<[^>]+>/g,''),fix:f[3],loc:'token'});});
+  html+=fset.map(f=>findingHTML(f[0],f[1],f[2],f[3])).join('');
+  out.innerHTML=html;
+}
+function loadJwtSample(){$('jwtIn').value='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiYWRtaW4iLCJyb2xlIjoiYWRtaW4iLCJwYXNzd29yZCI6Imh1bnRlcjIifQ.KpQ2kНcN';
+  // build a sample signed with "secret" dynamically so the weak-secret check fires
+  (async()=>{const h=bytesToB64url(enc.encode(JSON.stringify({alg:'HS256',typ:'JWT'})));const p=bytesToB64url(enc.encode(JSON.stringify({user:'admin',role:'admin',password:'hunter2',iat:Math.floor(Date.now()/1000)})));const sig=bytesToB64url(await hmacSha256Bytes('secret',h+'.'+p));$('jwtIn').value=h+'.'+p+'.'+sig;})();}
+
+/* ================= 3. HASH AUDITOR ================= */
+function auditHash(h){
+  h=h.trim();if(!h)return null;
+  if(/^\$argon2(id|i|d)\$/.test(h)){const m=h.match(/m=(\d+),t=(\d+),p=(\d+)/);let note='';let sev='ok';if(m){const mem=+m[1],t=+m[2];if(mem<19456||t<2){sev='med';note=` Work factors look low (m=${mem}KiB, t=${t}). OWASP suggests ≥19 MiB, t≥2.`;}else note=` m=${mem}KiB, t=${t}, p=${m[3]}.`;}return {sev,title:'Argon2 (memory-hard)',desc:'Strong, modern password hash — current best practice.'+note,fix:sev==='ok'?'':'Raise memory/time cost to OWASP minimums.'};}
+  if(/^\$(scrypt|7)\$/.test(h)||/^\$s0\$/.test(h))return{sev:'ok',title:'scrypt (memory-hard)',desc:'Strong, memory-hard password hash. Verify the cost parameters (N≥2^15).',fix:''};
+  if(/^\$2[aby]\$\d{2}\$/.test(h)){const cost=+h.match(/^\$2[aby]\$(\d{2})/)[1];if(cost<10)return{sev:'med',title:`bcrypt (cost ${cost} — low)`,desc:'bcrypt is solid but this work factor is low for modern hardware.',fix:'Raise the cost factor to ≥12 and rehash on next login.'};return{sev:'ok',title:`bcrypt (cost ${cost})`,desc:'Good password hash with an adequate work factor and built-in salt.',fix:''};}
+  if(/^\$1\$/.test(h))return{sev:'high',title:'md5crypt',desc:'Unix md5crypt is weak and fast to crack.',fix:'Rehash to Argon2id/bcrypt on next login.'};
+  if(/^\$6\$/.test(h))return{sev:'med',title:'sha512crypt',desc:'Has a salt and rounds, but is not memory-hard — crackable with GPUs.',fix:'Migrate to Argon2id/bcrypt.'};
+  if(/^[a-f0-9]{32}$/i.test(h))return{sev:'crit',title:'Unsalted MD5 (32 hex)',desc:'Fast, broken, and salt-free — instantly cracked via rainbow tables.',fix:'Rehash to Argon2id/bcrypt; force password reset if these are live.'};
+  if(/^[a-f0-9]{40}$/i.test(h))return{sev:'crit',title:'Unsalted SHA-1 (40 hex)',desc:'Fast and saltless — trivially cracked.',fix:'Rehash to Argon2id/bcrypt.'};
+  if(/^[a-f0-9]{64}$/i.test(h))return{sev:'high',title:'Unsalted SHA-256 (64 hex)',desc:'Cryptographically fine as a hash, but far too FAST for passwords — billions/sec on a GPU, no salt.',fix:'Use a slow, salted password hash (Argon2id/bcrypt). SHA-256 is for integrity, not passwords.'};
+  if(/^[a-f0-9]{128}$/i.test(h))return{sev:'high',title:'Unsalted SHA-512 (128 hex)',desc:'Too fast for password storage and saltless here.',fix:'Use Argon2id/bcrypt.'};
+  if(/^[a-f0-9]+:[a-f0-9]+$/i.test(h))return{sev:'high',title:'Hash:salt pair (fast hash)',desc:'Salt present, but a fast hash function still cracks quickly on GPUs.',fix:'Switch to a memory-hard KDF (Argon2id/scrypt).'};
+  return{sev:'low',title:'Unrecognized format',desc:'Could not classify this string. Verify it is a slow, salted password hash and not a fast digest.',fix:'If it is a fast hash (MD5/SHA family), migrate to Argon2id/bcrypt.'};
+}
+function runHash(){
+  const lines=$('hashIn').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);const out=$('hashOut');
+  if(!lines.length){out.innerHTML=empty('Paste one or more hashes.');return;}
+  out.innerHTML=lines.map(l=>{const r=auditHash(l);if(!r)return'';if(r.sev!=='ok')addFinding({module:'Password Hash',sev:r.sev,title:r.title,desc:r.desc,fix:r.fix,loc:l.slice(0,24)+'…'});return findingHTML(r.sev,r.title,r.desc,r.fix,`<div class="fx" style="font-family:var(--mono)">${esc(l.slice(0,80))}${l.length>80?'…':''}</div>`);}).join('');
+}
+function loadHashSample(){$('hashIn').value=`5f4dcc3b5aa765d61d8327deb882cf99\naaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d\n$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW\n$2a$06$If6bvum7DFjUnE9p2uDeDu0YHzrHM6tf.iqN8.yx.jNN1ILEf7h0i\n$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG\nef1d3a44c6a0d9b8e1234567890abcdef1234567890abcdef1234567890abcdef`;}
+
+/* ================= 4. CIPHERTEXT ANALYZER ================= */
+function hexToBytes(h){h=h.replace(/\s+/g,'');if(h.length%2)return null;const u=new Uint8Array(h.length/2);for(let i=0;i<u.length;i++){const b=parseInt(h.substr(i*2,2),16);if(isNaN(b))return null;u[i]=b;}return u;}
+function b64ToBytes(s){try{s=s.trim();const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}catch(e){return null;}}
+function bytesHex(u){return Array.from(u).map(b=>b.toString(16).padStart(2,'0')).join('');}
+function colorFor(str){let h=0;for(let i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))>>>0;return `hsl(${h%360},65%,60%)`;}
+function runCipher(){
+  const out=$('ctOut');const bs=+$('ctBlk').value;const ivLen=parseInt($('ctIv').value)||0;
+  const dec=$('ctEnc').value==='hex'?hexToBytes:b64ToBytes;
+  const lines=$('ctIn').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){out.innerHTML=empty('Paste ciphertext to analyze.');return;}
+  let html='';
+  // per-message ECB check
+  const ivSeen={};let ivReuse=[];
+  lines.forEach((line,idx)=>{
+    const bytes=dec(line);
+    if(!bytes){html+=findingHTML('med',`Message ${idx+1}: could not decode`,'Not valid '+$('ctEnc').value+'.','');return;}
+    // IV reuse
+    if(ivLen>0&&bytes.length>=ivLen){const iv=bytesHex(bytes.slice(0,ivLen));if(ivSeen[iv]!==undefined)ivReuse.push([ivSeen[iv]+1,idx+1,iv]);else ivSeen[iv]=idx;}
+    const body=ivLen>0?bytes.slice(ivLen):bytes;
+    // block repetition
+    const blocks=[];for(let i=0;i+bs<=body.length;i+=bs)blocks.push(bytesHex(body.slice(i,i+bs)));
+    const counts={};blocks.forEach(b=>counts[b]=(counts[b]||0)+1);
+    const dups=Object.values(counts).filter(c=>c>1).length;
+    const map=`<div class="blockmap">${blocks.map(b=>`<div class="blk" title="${b}" style="background:${counts[b]>1?colorFor(b):'#30363d'};color:${counts[b]>1?'#0d1117':'#8b949e'}">${counts[b]>1?counts[b]+'×':'·'}</div>`).join('')}</div>`;
+    if(dups>0){addFinding({module:'Ciphertext (ECB)',sev:'crit',title:'Repeated ciphertext blocks → ECB likely',desc:`Message ${idx+1} has ${dups} repeated ${bs}-byte block value(s). ECB reveals plaintext patterns.`,fix:'Switch to an authenticated mode (AES-GCM) with unique nonces.',loc:`msg ${idx+1}`});
+      html+=findingHTML('crit',`Message ${idx+1}: ECB pattern detected`,`${dups} distinct block value(s) repeat (${blocks.length} blocks total). In a secure mode, ciphertext blocks should never repeat. Colored cells below are repeats.`,'Use AES-256-GCM or ChaCha20-Poly1305 with a unique nonce per message.',map);}
+    else html+=findingHTML('ok',`Message ${idx+1}: no block repetition`,`${blocks.length} blocks, all distinct — consistent with a secure mode (not a guarantee).`,'',map);
+  });
+  if(ivReuse.length){ivReuse.forEach(([a,b,iv])=>{addFinding({module:'Ciphertext (nonce)',sev:'crit',title:'IV/nonce reuse',desc:`Messages ${a} and ${b} share the same IV/nonce (${iv.slice(0,16)}…).`,fix:'Never reuse a nonce under the same key. Use random IVs (CSPRNG) or a strict counter; rotate keys before nonce exhaustion.',loc:`msg ${a}&${b}`});});
+    html=ivReuse.map(([a,b])=>findingHTML('crit','IV / nonce reuse detected',`Messages ${a} and ${b} begin with the same ${ivLen}-byte IV/nonce. For CTR/GCM this is catastrophic — it can leak plaintext XOR and even the GCM authentication key.`,'One unique nonce per message, always. Random from a CSPRNG, or a never-repeating counter tied to the key.')).join('')+html;}
+  out.innerHTML=html;
+}
+function loadCipherSample(){
+  // AES-ECB-style: two identical 16-byte blocks repeated -> same ciphertext blocks (simulated)
+  $('ctEnc').value='hex';$('ctBlk').value='16';$('ctIv').value='0';
+  const blockA='6bc1bee22e409f96e93d7e117393172a';const blockB='ae2d8a571e03ac9c9eb76fac45af8e51';
+  $('ctIn').value=(blockA+blockB+blockA+blockA+blockB)+'\n'+(blockA+'f69f2445df4f9b17ad2b417be66c3710'+blockA);
+}
+
+/* ================= 5. ENTROPY TESTER ================= */
+function shannon(str){const f={};for(const c of str)f[c]=(f[c]||0)+1;let h=0;const n=str.length;for(const k in f){const p=f[k]/n;h-=p*Math.log2(p);}return h;}
+function charsetBits(str){let set=0;if(/[a-z]/.test(str))set+=26;if(/[A-Z]/.test(str))set+=26;if(/[0-9]/.test(str))set+=10;if(/[^a-zA-Z0-9]/.test(str))set+=32;return set?Math.log2(set):0;}
+function runEntropy(){
+  const samples=$('entIn').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);const out=$('entOut');
+  if(!samples.length){out.innerHTML=empty('Paste one or more tokens.');return;}
+  let html='';const findings=[];
+  // duplicates
+  const seen={},dups=[];samples.forEach((s,i)=>{if(seen[s]!==undefined)dups.push([seen[s]+1,i+1]);else seen[s]=i;});
+  if(dups.length)findings.push(['crit','Duplicate tokens',`${dups.length} collision(s) among ${samples.length} samples — tokens must be unique.`,'Generate from a CSPRNG with sufficient length (≥128 bits of entropy).']);
+  // sequential (numeric)
+  const nums=samples.map(s=>{const m=s.match(/\d+$/);return m?parseInt(m[0]):null;}).filter(x=>x!==null);
+  if(nums.length>=3){let seq=true;for(let i=1;i<nums.length;i++)if(nums[i]-nums[i-1]!==nums[1]-nums[0]){seq=false;break;}if(seq&&nums.length===samples.length)findings.push(['crit','Sequential / incrementing values','Samples increase by a constant step — fully predictable.','Replace with CSPRNG-generated random identifiers.']);}
+  // timestamp-looking
+  const tsLike=samples.filter(s=>/\b1[0-9]{9}\b|\b1[0-9]{12}\b/.test(s)).length;
+  if(tsLike>samples.length/2)findings.push(['high','Timestamp-derived values','Many samples contain unix-timestamp-like numbers — attackers can narrow the search space to the issue time.','Do not derive security tokens from time; use a CSPRNG.']);
+  // per-sample entropy metrics (use first sample as representative)
+  const rep=samples[0];
+  const ent=shannon(rep);const perChar=charsetBits(rep);const totalBits=Math.round(perChar*rep.length);
+  const avgLen=Math.round(samples.reduce((a,s)=>a+s.length,0)/samples.length);
+  let fresh='';try{const u=new Uint8Array(Math.ceil(avgLen/2));crypto.getRandomValues(u);fresh=bytesHex(u).slice(0,avgLen);}catch(e){}
+  if(totalBits<80)findings.push(['high','Low total entropy',`~${totalBits} bits estimated for a representative token — below the 128-bit floor for unguessable tokens.`,'Use ≥16 random bytes (128 bits) from a CSPRNG.']);
+  else if(totalBits<128)findings.push(['med','Marginal entropy',`~${totalBits} bits estimated — aim for ≥128.`,'Lengthen tokens / use ≥16 CSPRNG bytes.']);
+  const metrics=`<div class="card"><div class="metric"><div class="v">${samples.length}</div><div class="l">samples</div></div><div class="metric"><div class="v">${ent.toFixed(2)}</div><div class="l">Shannon bits/char</div></div><div class="metric"><div class="v">~${totalBits}</div><div class="l">est. total bits</div></div><div class="metric"><div class="v">${avgLen}</div><div class="l">avg length</div></div>${fresh?`<div style="margin-top:10px;font-size:12px;color:var(--muted)">CSPRNG reference (same length): <code style="font-family:var(--mono)">${fresh}</code></div>`:''}</div>`;
+  if(!findings.length)findings.push(['ok','No obvious predictability','No duplicates, sequences, or timestamp patterns detected, and entropy is adequate. This is a heuristic — confirm the generator uses a CSPRNG.','']);
+  findings.sort((a,b)=>SEV_ORDER[a[0]]-SEV_ORDER[b[0]]);
+  findings.forEach(f=>{if(f[0]!=='ok')addFinding({module:'Randomness',sev:f[0],title:f[1],desc:f[2],fix:f[3],loc:`${samples.length} samples`});});
+  out.innerHTML=metrics+findings.map(f=>findingHTML(f[0],f[1],f[2],f[3])).join('');
+}
+function loadEntSample(){$('entIn').value=`session-1024\nsession-1025\nsession-1026\nsession-1027\nsession-1028`;}
+
+/* ================= 6. TLS ================= */
+const TLS_BAD=[
+  {re:/\bNULL\b/i,title:'NULL cipher (no encryption)',sev:'crit'},
+  {re:/\bEXPORT\b|_EXP_/i,title:'EXPORT-grade (40/56-bit)',sev:'crit'},
+  {re:/\banon\b|_anon_/i,title:'Anonymous key exchange (no auth)',sev:'crit'},
+  {re:/RC4/i,title:'RC4 stream cipher',sev:'crit'},
+  {re:/\bMD5\b/i,title:'MD5 MAC',sev:'high'},
+  {re:/(3DES|DES_EDE|DES-CBC3|_DES_)/i,title:'3DES (Sweet32-vulnerable)',sev:'high'},
+  {re:/\bDES\b(?!_EDE)|DES_CBC(?!3)/i,title:'single DES',sev:'crit'},
+  {re:/_CBC_|-CBC-|\bCBC\b/i,title:'CBC mode (Lucky13 / padding-oracle exposure)',sev:'med'},
+  {re:/TLS_RSA_WITH|^RSA-|\bRSA_WITH/i,title:'Static RSA key exchange (no forward secrecy)',sev:'med'},
+];
+function runTls(){
+  const lines=$('tlsIn').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);const out=$('tlsOut');
+  if(!lines.length){out.innerHTML=empty('Paste cipher suite names.');return;}
+  out.innerHTML=lines.map(l=>{
+    const bad=TLS_BAD.filter(r=>r.re.test(l));
+    if(bad.length){const worst=bad.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev])[0];
+      bad.forEach(b=>addFinding({module:'TLS cipher',sev:b.sev,title:b.title,desc:`Offered by suite ${l}`,fix:'Disable this suite; keep only TLS 1.2+ AEAD suites (GCM/ChaCha20) with ECDHE.',loc:l}));
+      return findingHTML(worst.sev,esc(l),'Weak: '+bad.map(b=>b.title).join('; '),'Remove this suite. Prefer ECDHE + AES-GCM / ChaCha20-Poly1305.');}
+    if(/TLS_AES_(128|256)_GCM|TLS_CHACHA20|ECDHE.*GCM|ECDHE.*CHACHA|_GCM_SHA(256|384)/i.test(l))
+      return findingHTML('ok',esc(l),'Strong: AEAD cipher with (likely) forward secrecy.','');
+    return findingHTML('low',esc(l),'Not flagged, but verify it provides AEAD + forward secrecy (ECDHE).','');
+  }).join('');
+}
+function loadTlsSample(){$('tlsIn').value=`TLS_RSA_WITH_RC4_128_SHA\nTLS_RSA_WITH_3DES_EDE_CBC_SHA\nECDHE-RSA-AES128-SHA\nTLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384\nTLS_AES_256_GCM_SHA384\nTLS_CHACHA20_POLY1305_SHA256\nTLS_DH_anon_WITH_AES_128_CBC_SHA`;}
+const TLS_CHECKS=['TLS 1.2 minimum; prefer TLS 1.3','Only AEAD suites (AES-GCM / ChaCha20-Poly1305)','ECDHE key exchange (forward secrecy) everywhere','Strict certificate + hostname validation in ALL clients (incl. mobile & service-to-service)','HSTS enabled with a long max-age','OCSP stapling / short-lived certs','No TLS compression (CRIME); no renegotiation issues','Certificate key ≥2048-bit RSA or ECC; not expiring soon','No mixed content; secure-cookie + SameSite flags set'];
+$('tlsCheck').innerHTML=TLS_CHECKS.map((c,i)=>`<label class="checkitem"><input type="checkbox" id="tc${i}"> <span>${c}</span></label>`).join('');
+
+/* ================= 7. PRIMITIVE ADVISOR ================= */
+const PICKS={
+  enc:{t:'Encrypt data (confidentiality + integrity)',use:'AES-256-GCM or ChaCha20-Poly1305 (AEAD)',avoid:['ECB mode (leaks patterns)','Unauthenticated CBC/CTR (tampering, padding oracles)','Reusing a nonce under one key','Rolling your own construction'],note:'AEAD gives you confidentiality AND integrity in one primitive. Unique nonce per message; include associated data (AAD) to bind context.'},
+  pw:{t:'Store user passwords',use:'Argon2id (preferred), scrypt, or bcrypt',avoid:['MD5/SHA-1/SHA-256 straight (far too fast)','No salt or a shared salt','Low work factors'],note:'Unique per-user salt is automatic in these. Add a server-side pepper in an HSM/secret store. Tune cost to your hardware; rehash on login when you raise it.'},
+  hash:{t:'Hash / fingerprint data (integrity)',use:'SHA-256, SHA-512, or SHA-3',avoid:['MD5 (collisions trivial)','SHA-1 (broken)','Using a bare hash for passwords'],note:'For keyed integrity/authentication use HMAC-SHA256, not a bare hash. Compare digests in constant time.'},
+  rand:{t:'Generate tokens / IDs / keys',use:'A CSPRNG: crypto.getRandomValues, secrets (Py), crypto/rand (Go), SecureRandom (Java)',avoid:['Math.random / rand() / mt_rand','Time- or PID-seeded PRNGs','Sequential or guessable IDs'],note:'Use ≥128 bits (16 bytes) of entropy for unguessable tokens. Never seed a crypto RNG yourself.'},
+  sign:{t:'Sign & verify messages',use:'Ed25519 (preferred) or ECDSA P-256 (RFC 6979 deterministic); HMAC-SHA256 for symmetric',avoid:['ECDSA with a reused/weak k (leaks the private key)','Generating a signature but never verifying it','Accepting an unsigned fallback','Missing anti-replay (nonce/timestamp)'],note:'Verify on every trust boundary; sign the full canonical message; include and check a freshness token.'},
+  kex:{t:'Exchange a key / agree a shared secret',use:'X25519 (ECDH), or a vetted protocol (TLS / Noise)',avoid:['Static RSA key exchange (no forward secrecy)','Unauthenticated DH (MITM)','Hand-rolled handshakes'],note:'Authenticate the exchange (certs or signatures) and run the shared secret through a KDF (HKDF) before use.'},
+  kdf:{t:'Derive a key from a password or secret',use:'From a password → Argon2id/scrypt/PBKDF2-HMAC-SHA256 (≥600k iters). From a high-entropy secret → HKDF',avoid:['Using a raw password as a key','Low PBKDF2 iteration counts','Skipping the salt/info binding'],note:'Match the KDF to the input: slow+memory-hard for low-entropy passwords, fast HKDF for already-random secrets.'},
+  transport:{t:'Protect data in transit',use:'TLS 1.3 (or 1.2 with AEAD + ECDHE)',avoid:['TLS <1.2, RC4, 3DES, CBC suites','Disabled certificate/hostname validation','No HSTS'],note:'Validate certs everywhere — including internal service-to-service and mobile clients. Verify with testssl.sh / SSL Labs.'},
+};
+function runPick(){
+  const k=$('pickGoal').value;const out=$('pickOut');if(!k){out.innerHTML='';return;}
+  const p=PICKS[k];
+  out.innerHTML=`<div class="card"><h3 style="margin:0 0 10px">${p.t}</h3>
+    <div style="margin-bottom:12px"><span class="pill good">✓ Use: ${esc(p.use)}</span></div>
+    <label class="fld">Avoid</label><div style="margin-bottom:12px">${p.avoid.map(a=>`<span class="pill bad">✗ ${esc(a)}</span>`).join('')}</div>
+    <div class="fx"><b>Note:</b> ${esc(p.note)}</div></div>`;
+}
+
+/* ================= REPORT ================= */
+function renderReport(){
+  const sum=$('repSummary');const list=$('repList');
+  if(!FINDINGS.length){sum.innerHTML='<p style="margin:0;color:var(--muted)">No findings collected yet. Run the analyzers — confirmed issues are gathered here automatically.</p>';list.innerHTML='';return;}
+  const counts={crit:0,high:0,med:0,low:0};FINDINGS.forEach(f=>{if(counts[f.sev]!==undefined)counts[f.sev]++;});
+  sum.innerHTML=`<div class="metric"><div class="v" style="color:var(--crit)">${counts.crit}</div><div class="l">Critical</div></div><div class="metric"><div class="v" style="color:var(--high)">${counts.high}</div><div class="l">High</div></div><div class="metric"><div class="v" style="color:var(--med)">${counts.med}</div><div class="l">Medium</div></div><div class="metric"><div class="v" style="color:var(--low)">${counts.low}</div><div class="l">Low</div></div>`;
+  const sorted=[...FINDINGS].sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]);
+  list.innerHTML=sorted.map(f=>findingHTML(f.sev,`${esc(f.title)} <span style="color:var(--muted);font-weight:400">· ${esc(f.module)}${f.loc?' · '+esc(f.loc):''}</span>`,esc(f.desc),esc(f.fix||''))).join('');
+}
+function clearFindings(){FINDINGS.length=0;renderReport();}
+function exportReport(){
+  if(!FINDINGS.length){alert('No findings to export yet.');return;}
+  const date=new Date().toISOString().slice(0,10);
+  const counts={crit:0,high:0,med:0,low:0};FINDINGS.forEach(f=>{if(counts[f.sev]!==undefined)counts[f.sev]++;});
+  const sorted=[...FINDINGS].sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]);
+  let md=`# Cryptographic Security Testing Report\n\n**Date:** ${date}  \n**Tool:** Crypto Test Lab (local, client-side)\n\n> Authorized testing only. Reproductions were run locally against provided inputs.\n\n## Summary\n\n| Severity | Count |\n|---|---|\n| Critical | ${counts.crit} |\n| High | ${counts.high} |\n| Medium | ${counts.med} |\n| Low | ${counts.low} |\n\n## Findings\n\n`;
+  sorted.forEach((f,i)=>{md+=`### ${i+1}. [${SEV_LABEL[f.sev]}] ${f.title}\n\n- **Module:** ${f.module}\n- **Location:** ${f.loc||'n/a'}\n- **Description:** ${f.desc}\n- **Remediation:** ${f.fix||'See handbook.'}\n- **Verification:** Re-run this check after the fix and add a regression test.\n\n`;});
+  md+=`---\n_Generated by Crypto Test Lab. Cross-reference remediations with crypto-security-testing-handbook.md._\n`;
+  const blob=new Blob([md],{type:'text/markdown'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`crypto-test-report-${date}.md`;a.click();URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>
