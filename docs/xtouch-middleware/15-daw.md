@@ -49,6 +49,7 @@ Remove or disable any Mackie Control surface that uses the X-Touch's own port.
 
 | DAW | Where |
 |-----|-------|
+| SpeakUp | Settings → Control surface → tick "Connect to a control surface" (ports XTM Surface / XTM Feedback) → Apply |
 | REAPER | Preferences → Control/OSC/web → Add → Mackie Control Universal |
 | Cubase / Nuendo | Studio → Studio Setup → + → Mackie Control |
 | Studio One | Options → External Devices → Add → Mackie → Control (Receive From = XTM Surface, Send To = XTM Feedback) |

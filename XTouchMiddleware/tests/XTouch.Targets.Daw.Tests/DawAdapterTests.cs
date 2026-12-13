@@ -12,6 +12,7 @@ public class DawDetectorTests
 {
     [Theory]
     [InlineData("reaper", "REAPER")]
+    [InlineData("SpeakUp", "SpeakUp")]
     [InlineData("Cubase14", "Cubase")]
     [InlineData("Ableton Live 12 Suite", "Ableton Live")]
     [InlineData("Studio One", "Studio One")]

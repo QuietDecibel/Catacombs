@@ -7,6 +7,7 @@ public sealed class DawDetector
 {
     private static readonly (string Name, string[] Patterns)[] BuiltIn =
     [
+        ("SpeakUp", ["speakup"]),
         ("REAPER", ["reaper"]),
         ("Cubase", ["cubase*"]),
         ("Nuendo", ["nuendo*"]),
