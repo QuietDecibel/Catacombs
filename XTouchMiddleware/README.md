@@ -82,7 +82,7 @@ To try it without a DAW, add `--Targets:Daw:Simulator=true` to the demo command.
 ## Ready-built Windows package and Windows checks
 
 - `scripts/build-windows-package.sh` builds `XTouchMiddleware-win-x64.zip` (service + desktop app for win-x64, framework-dependent). It runs on any OS.
-- **Installing the package:** unzip it on the PC and run `Install.ps1`. It installs to `%LOCALAPPDATA%\Programs\XTouchMiddleware`, keeps your settings and profiles, and creates the desktop shortcut. It needs the .NET 10 runtimes, which come with the .NET 10 SDK.
+- **Installing the package:** unzip it on the PC and double-click `Install.cmd`. Windows won't run downloaded PowerShell scripts that aren't digitally signed, so the `.cmd` runs `Install.ps1` with `-ExecutionPolicy Bypass` for that one run only. It installs to `%LOCALAPPDATA%\Programs\XTouchMiddleware`, keeps your settings and profiles, and creates the desktop shortcut. It needs the .NET 10 runtimes, which come with the .NET 10 SDK.
 - `scripts/Test-OnWindows.ps1` runs everything that needs a Windows PC, ending with a PASS / FAIL / WARN summary:
   - the test suite
   - the Windows MIDI Services plug-in build

@@ -5,8 +5,8 @@
     (included with the .NET 10 SDK, or install "ASP.NET Core Runtime 10" and ".NET Desktop Runtime 10").
 
 .EXAMPLE
-    Right-click Install.ps1 -> Run with PowerShell, or:
-    powershell -ExecutionPolicy Bypass -File .\Install.ps1
+    Double-click Install.cmd (it runs this script past Windows' block on downloaded scripts), or:
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
 #>
 [CmdletBinding()]
 param(
@@ -35,6 +35,10 @@ foreach ($part in 'service', 'ui') {
     if ($LASTEXITCODE -ge 8) { throw "Copying $part failed (robocopy exit $LASTEXITCODE)." }
 }
 Copy-Item (Join-Path $here 'xtouch.ico') (Join-Path $InstallDir 'xtouch.ico') -Force
+
+# Files from a downloaded zip carry Windows' "came from the internet" mark, which makes SmartScreen warn when the
+# app starts. They are now installed on purpose, so remove that mark from the installed copies.
+Get-ChildItem $InstallDir -Recurse -File | Unblock-File
 
 $desktop = [Environment]::GetFolderPath('Desktop')
 $lnkPath = Join-Path $desktop "$ShortcutName.lnk"

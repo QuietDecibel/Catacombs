@@ -12,6 +12,10 @@ dotnet publish "$repo/src/XTouch.UI" -c Release -r win-x64 --no-self-contained -
 cp "$repo/src/XTouch.UI/Assets/xtouch.ico" "$stage/xtouch.ico"
 cp "$repo/scripts/Install-Package.ps1" "$stage/Install.ps1"
 cp "$repo/scripts/Test-OnWindows.ps1" "$stage/Test-OnWindows.ps1"
-printf 'X-Touch Middleware for Windows\r\n\r\n1. Unzip this folder.\r\n2. Right-click Install.ps1 > Run with PowerShell (or: powershell -ExecutionPolicy Bypass -File .\\Install.ps1).\r\n3. Open "X-Touch Middleware" from the desktop.\r\n\r\nNeeds the .NET 10 runtimes (included with the .NET 10 SDK).\r\nTest-OnWindows.ps1 -SkipTests checks MIDI ports and the running service.\r\n' > "$stage/README.txt"
+# Double-click launchers: Windows blocks unsigned scripts that came from a download (execution policy),
+# so run them with -ExecutionPolicy Bypass for this one process only. Nothing on the PC is changed.
+printf '@echo off\r\nrem Installs X-Touch Middleware. Double-click me.\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File "%%~dp0Install.ps1" %%*\r\necho.\r\npause\r\n' > "$stage/Install.cmd"
+printf '@echo off\r\nrem Checks MIDI ports and the running X-Touch Middleware. Double-click me.\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File "%%~dp0Test-OnWindows.ps1" -SkipTests %%*\r\necho.\r\npause\r\n' > "$stage/Test-OnWindows.cmd"
+printf 'X-Touch Middleware for Windows\r\n\r\n1. Unzip this folder.\r\n2. Double-click Install.cmd.\r\n3. Open "X-Touch Middleware" from the desktop.\r\n\r\nNeeds the .NET 10 runtimes (included with the .NET 10 SDK).\r\nDouble-click Test-OnWindows.cmd to check the MIDI ports and the running service.\r\n\r\nWhy .cmd files: Windows will not run downloaded PowerShell scripts that are not digitally signed.\r\nThe .cmd files run them with -ExecutionPolicy Bypass for that one run only; your PC settings are not changed.\r\n' > "$stage/README.txt"
 (cd "$out" && rm -f XTouchMiddleware-win-x64.zip && zip -qr XTouchMiddleware-win-x64.zip XTouchMiddleware-win-x64)
 echo "$out/XTouchMiddleware-win-x64.zip"
