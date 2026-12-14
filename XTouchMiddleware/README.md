@@ -79,6 +79,18 @@ script again after pulling updates; your settings and profiles are kept.
 
 To try it without a DAW, add `--Targets:Daw:Simulator=true` to the demo command. Per-DAW menus and settings are in [doc 15](../docs/xtouch-middleware/15-daw.md).
 
+## Ready-built Windows package and Windows checks
+
+- `scripts/build-windows-package.sh` builds `XTouchMiddleware-win-x64.zip` (service + desktop app for win-x64, framework-dependent). It runs on any OS.
+- **Installing the package:** unzip it on the PC and run `Install.ps1`. It installs to `%LOCALAPPDATA%\Programs\XTouchMiddleware`, keeps your settings and profiles, and creates the desktop shortcut. It needs the .NET 10 runtimes, which come with the .NET 10 SDK.
+- `scripts/Test-OnWindows.ps1` runs everything that needs a Windows PC, ending with a PASS / FAIL / WARN summary:
+  - the test suite
+  - the Windows MIDI Services plug-in build
+  - the MIDI ports (X-Touch, `XTM Surface`, `XTM Feedback`), read with Windows' own MIDI API
+  - what the running service is connected to
+
+  Inside the installed package, use `-SkipTests`.
+
 ## Running with an X-Touch and an X32
 
 1. Boot the X-Touch in **MC mode, USB interface**. Open its setup menu at power-up, choose **MC** and **USB**, then confirm. The X-Touch quick-start guide shows the button to hold; it is usually channel 1 SELECT.
