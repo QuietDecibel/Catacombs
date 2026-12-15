@@ -1,8 +1,7 @@
 <#
 .SYNOPSIS
     Installs a pre-built X-Touch Middleware package on this PC and puts the "X-Touch Middleware" shortcut
-    (golden-yellow icon) on the desktop. No source code or build tools needed; needs the .NET 10 runtimes
-    (included with the .NET 10 SDK, or install "ASP.NET Core Runtime 10" and ".NET Desktop Runtime 10").
+    (golden-yellow icon) on the desktop. No source code, build tools or .NET runtime needed: .NET is included.
 
 .EXAMPLE
     Double-click Install.cmd (it runs this script past Windows' block on downloaded scripts), or:
@@ -16,11 +15,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
-
-$runtimes = & dotnet --list-runtimes 2>$null
-if (-not ($runtimes -match '^Microsoft\.AspNetCore\.App 10\.') -or -not ($runtimes -match '^Microsoft\.NETCore\.App 10\.')) {
-    throw 'The .NET 10 runtimes were not found. Install the .NET 10 SDK, or the ASP.NET Core Runtime 10 and .NET Desktop Runtime 10, from https://dotnet.microsoft.com/download and run this again.'
-}
 
 # Stop a running copy so its files can be replaced (the UI starts the service again).
 Get-Process -Name 'XTouch.Service', 'XTouch.UI' -ErrorAction SilentlyContinue |
